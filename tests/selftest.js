@@ -76,13 +76,14 @@
   const DT = 1 / 60;
   // Steer toward the open exit with the shortest remaining route once signs are visible.
   function autopilot(LT, run) {
-    const J = run.junction; if (!J || run.dist < J.signsFrom) return [];
+    const J = run.junction; if (!J || !LT.canTurn(run)) return [];
     const open = J.exits.filter(e => e.open);
     if (!open.length) return [];
     const len = e => (e.to === run.goal ? 0 : LT.shortestPath(run.g, e.to, run.goal, run.closed, J.node).length);
     const best = open.slice().sort((a, b) => len(a) - len(b))[0];
-    if (best.lane < run.lane) return ['left'];
-    if (best.lane > run.lane) return ['right'];
+    if (best.lane === J.turnLane) return [];
+    if (best.lane < 0) return ['left'];
+    if (best.lane > 0) return ['right'];
     return [];
   }
   function simulate(LT, json, start, policy, opts, maxS) {
@@ -128,14 +129,30 @@
     const d0 = run.dist, t0 = run.timeLeft;
     for (let t = 0; t < 1.0 - 1e-9; t += DT) eq(LT.step(run, DT, []).filter(e => e.type === 'blocked').length, 0, 'blocked emitted once');
     eq(run.dist, d0, 'no movement while blocked'); near(t0 - run.timeLeft, 1.0, 0.02, 'clock runs while blocked');
-    let passed = null;
-    LT.step(run, DT, ['right']);
-    for (let t = 0; t < 0.3 && !passed; t += DT) passed = LT.step(run, DT, []).find(e => e.type === 'pass');
+    const passed = LT.step(run, DT, ['right']).find(e => e.type === 'pass');
     ok(passed && passed.to === '6', 'passes to 14 St'); eq(run.segment.to, '6'); eq(run.blocked, false);
   });
   T('closed lane blocks', (LT, json) => {
     const { run, events } = simulate(LT, json, '5', (LT, r, t) => (t < 0.5 && r.lane === 0 ? ['left'] : []), { obstacles: false }, 15);
     ok(run.blocked, 'still blocked'); ok(!events.some(e => e.type === 'pass' && e.to === '2'), 'never passes closed edge');
+  });
+  T('being in the correct lane never selects a side street', (LT, json) => {
+    const { run } = simulate(LT, json, '5', (LT, r, t) => t === 0 ? ['right'] : [], { obstacles: false }, 9);
+    ok(run.blocked); eq(run.lane, 1); eq(run.segment, null); eq(run.turn, null);
+    eq(LT.step(run, DT, ['left']).filter(e => e.type === 'pass').length, 0, 'closed turn rejected');
+    eq(LT.step(run, DT, ['right']).filter(e => e.type === 'pass').length, 1);
+    eq(run.turn.direction, 1); eq(run.lane, 0);
+    for (let t = 0; t <= LT.CFG.TURN_S; t += DT) LT.step(run, DT, []);
+    eq(run.turn, null);
+  });
+  T('a fresh input in the turn window queues the corner', (LT, json) => {
+    const run = LT.createRun(LT.buildGraph(json), { start: '5', obstacles: false });
+    while (!LT.canTurn(run)) LT.step(run, DT, []);
+    const J = run.junction;
+    LT.step(run, DT, ['right']);
+    eq(J.turnLane, 1); eq(run.lane, 0); eq(run.turn, null);
+    while (run.junction === J) LT.step(run, DT, []);
+    eq(run.segment.to, '6'); eq(run.turn.direction, 1);
   });
   T('lane clamp and double tap', (LT, json) => {
     const run = LT.createRun(LT.buildGraph(json), { start: '5', obstacles: false });
@@ -168,7 +185,7 @@
     const run = LT.createRun(g, { start: '1', obstacles: false });
     eq(LT.runProgress(run), { from: '1', to: null, t: 0 });
     let p = null;
-    for (let t = 0; t < 30 && !p; t += DT) { LT.step(run, DT, []); if (run.segment) p = LT.runProgress(run); }
+    for (let t = 0; t < 30 && !p; t += DT) { LT.step(run, DT, autopilot(LT, run)); if (run.segment) p = LT.runProgress(run); }
     eq([p.from, p.to], ['1', '2']); ok(p.t >= 0 && p.t < 0.05);
   });
 

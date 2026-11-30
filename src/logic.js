@@ -6,6 +6,7 @@
   LT.CFG = {
     PX_PER_S: 26.5, RUNIN_S: 8, SLACK_S: 8, APPROACH_S: 3.5, CLOSE_LEAD_S: 3.5, GATE_CLEAR_S: 1.5,
     U_PER_PX: 0.5, LANE_TWEEN: 18, JUMP_S: 0.6, JUMP_H: 1.6, BAG_H: 0.8,
+    TURN_WINDOW_S: 1.15, TURN_S: 0.55,
     KNOCK_S: 0.4, KNOCK_SPEED: 0.35,
   };
 
@@ -143,7 +144,7 @@
     const exits = isGoal ? [] : LT.usefulExits(g, node, prev, run.closed, run.goal, heading);
     const closureKey = (!isGoal && !run.closureDone) ? LT.closureEdge(g, node, prev, run.goal, heading) : null;
     return {
-      node, prev, exits, isGoal, gateDist, arrived: false,
+      node, prev, exits, isGoal, gateDist, arrived: false, turnLane: null,
       isClosureFork: !!closureKey, closureKey,
       signsFrom: Math.max(startDist, gateDist - C.APPROACH_S * run.speed),
     };
@@ -159,7 +160,7 @@
       status: 'running', clock, timeLeft: clock, elapsed: 0,
       dist: 0, lane: 0, laneX: 0, y: 0, jt: -1,
       heading: LT.initialHeading(g, start, goal), path: [start], closed: new Set(), closureDone: false,
-      segment: null, junction: null, blocked: false, knockT: 0,
+      segment: null, junction: null, turn: null, blocked: false, knockT: 0,
       obstacles: [], dodged: 0, hits: 0, banner: null, lossReason: null,
     };
     run.junction = makeJunction(run, start, null, run.heading, 0, C.RUNIN_S * run.speed);
@@ -174,12 +175,22 @@
     return { from: s.from, to: s.to, t: Math.min(1, Math.max(0, (run.dist - s.startDist) / s.len)) };
   };
 
+  LT.canTurn = function (run) {
+    const J = run.junction;
+    return !J.isGoal && J.gateDist - run.dist <= LT.CFG.TURN_WINDOW_S * run.speed
+      && J.exits.some(e => e.open && e.lane !== 0);
+  };
+
   function takeExit(run, J, exit, events) {
     const C = LT.CFG, g = run.g;
     const A = g.nodes.get(J.node), B = g.nodes.get(exit.to);
     const len = (Math.abs(A.x - B.x) + Math.abs(A.y - B.y)) * C.U_PER_PX;
     run.blocked = false; run.banner = null; run.heading = exit.dir;
-    run.segment = { from: J.node, to: exit.to, startDist: J.gateDist, len };
+    run.segment = { from: J.node, to: exit.to, startDist: J.gateDist, len, entrySide: exit.lane };
+    if (exit.lane !== 0) {
+      run.turn = { direction: exit.lane, startedAt: run.elapsed, laneX: run.laneX };
+      run.lane = run.laneX = 0;
+    }
     run.junction = makeJunction(run, exit.to, J.node, exit.dir, J.gateDist, J.gateDist + len);
     events.push({ type: 'pass', from: J.node, to: exit.to });
     if (run.opts.obstacles && LT.spawnObstacles) LT.spawnObstacles(run, J.gateDist, J.gateDist + len);
@@ -190,13 +201,20 @@
     if (run.status !== 'running') return events;
     for (const a of actions || []) {
       if (a === 'left' || a === 'right') {
-        const n = Math.max(-1, Math.min(1, run.lane + (a === 'left' ? -1 : 1)));
+        const direction = a === 'left' ? -1 : 1;
+        if (LT.canTurn(run)) {
+          const J = run.junction;
+          if (J.exits.some(e => e.open && e.lane === direction)) J.turnLane = direction;
+          continue;
+        }
+        const n = Math.max(-1, Math.min(1, run.lane + direction));
         if (n !== run.lane) { run.lane = n; events.push({ type: 'move' }); }
       } else if (a === 'jump' && run.jt < 0) {
         run.jt = 0; events.push({ type: 'jump' });
       }
     }
     run.elapsed += dt; run.timeLeft -= dt;
+    if (run.turn && run.elapsed - run.turn.startedAt >= C.TURN_S) run.turn = null;
     run.laneX += (run.lane - run.laneX) * (1 - Math.exp(-C.LANE_TWEEN * dt));
     if (run.jt >= 0) {
       run.jt += dt;
@@ -223,9 +241,8 @@
         J.arrived = true; run.path.push(J.node); events.push({ type: 'arrive', node: J.node });
         if (J.isGoal) { run.status = 'won'; run.dist = J.gateDist; events.push({ type: 'win' }); return events; }
       }
-      const settled = Math.abs(run.laneX - run.lane) < 0.15 ? run.lane : null;
-      const open = J.exits.filter(e => e.open);
-      const exit = (!J.isClosureFork && open.length === 1) ? open[0] : open.find(e => e.lane === settled);
+      const exit = J.exits.find(e => e.open && e.lane === J.turnLane)
+        || J.exits.find(e => e.open && e.lane === 0);
       if (exit) takeExit(run, J, exit, events);
       else {
         run.dist = J.gateDist;
