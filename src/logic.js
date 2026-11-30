@@ -4,10 +4,11 @@
   const LT = {};
   LT.GOAL = '3';
   LT.CFG = {
-    PX_PER_S: 26.5, RUNIN_S: 8, SLACK_S: 8, APPROACH_S: 3.5, CLOSE_LEAD_S: 3.5, GATE_CLEAR_S: 1.5,
+    PX_PER_S: 20, RUNIN_S: 8, SLACK_S: 8, APPROACH_S: 3.5, CLOSE_LEAD_S: 3.5, GATE_CLEAR_S: 1.5,
     U_PER_PX: 0.5, LANE_TWEEN: 18, JUMP_S: 0.6, JUMP_H: 1.6, BAG_H: 0.8,
     TURN_WINDOW_S: 1.15, TURN_S: 0.55,
     KNOCK_S: 0.4, KNOCK_SPEED: 0.35,
+    SPEED_RAMP: 0.025, SPEED_MAX: 1.7, // run gets faster: +2.5 % per second, capped at 1.7x
   };
 
   const VEC = { N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0] };
@@ -132,9 +133,17 @@
     return { path, closed: null };
   };
 
+  // Seconds to cover `units` from a standstill start of the ramp: v = v0 * min(MAX, 1 + R t).
+  LT.travelTime = function (units) {
+    const C = LT.CFG, v0 = C.PX_PER_S * C.U_PER_PX, R = C.SPEED_RAMP, M = C.SPEED_MAX;
+    const t1 = (M - 1) / R, d1 = v0 * (t1 + R * t1 * t1 / 2);
+    if (units <= d1) return (-1 + Math.sqrt(1 + 2 * R * units / v0)) / R;
+    return t1 + (units - d1) / (v0 * M);
+  };
+
   LT.clockFor = function (g, start, goal) {
-    const C = LT.CFG, r = LT.plannedRoute(g, start, goal);
-    return Math.round(C.RUNIN_S + LT.routePx(g, r.path) / C.PX_PER_S + C.SLACK_S);
+    const C = LT.CFG, r = LT.plannedRoute(g, start, goal), v0 = C.PX_PER_S * C.U_PER_PX;
+    return Math.round(LT.travelTime(C.RUNIN_S * v0 + LT.routePx(g, r.path) * C.U_PER_PX) + C.SLACK_S);
   };
 
   // ---------- Run state machine ----------
@@ -156,7 +165,7 @@
     const start = opts.start, goal = opts.goal;
     const clock = LT.clockFor(g, start, goal);
     const run = {
-      g, goal, opts, rng: opts.rng, speed: C.PX_PER_S * C.U_PER_PX,
+      g, goal, opts, rng: opts.rng, speed: C.PX_PER_S * C.U_PER_PX, baseSpeed: C.PX_PER_S * C.U_PER_PX,
       status: 'running', clock, timeLeft: clock, elapsed: 0,
       dist: 0, lane: 0, laneX: 0, y: 0, jt: -1,
       heading: LT.initialHeading(g, start, goal), path: [start], closed: new Set(), closureDone: false,
@@ -223,6 +232,7 @@
     }
     run.knockT = Math.max(0, run.knockT - dt);
 
+    run.speed = run.baseSpeed * Math.min(C.SPEED_MAX, 1 + C.SPEED_RAMP * run.elapsed);
     const v = run.blocked ? 0 : run.speed * (run.knockT > 0 ? C.KNOCK_SPEED : 1);
     run.dist += v * dt;
 

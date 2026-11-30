@@ -63,7 +63,7 @@
   });
   T('clockFor', (LT, json) => {
     const g = LT.buildGraph(json);
-    eq(LT.clockFor(g, '1', '3'), 45); eq(LT.clockFor(g, '6', '3'), 31);
+    eq(LT.clockFor(g, '1', '3'), 41); eq(LT.clockFor(g, '6', '3'), 30);
   });
   T('buildGraph rejects diagonal edge', (LT, json) => {
     const bad = JSON.parse(JSON.stringify(json)); bad.nodes[0].y += 10;
@@ -115,8 +115,12 @@
       const run = LT.createRun(g, { start: s, obstacles: false });
       let lead = null;
       for (let t = 0; t < 60 && lead === null; t += DT) {
-        for (const e of LT.step(run, DT, autopilot(LT, run))) if (e.type === 'closure') lead = (run.junction.gateDist - run.dist) / run.speed;
+        for (const e of LT.step(run, DT, autopilot(LT, run))) if (e.type === 'closure') lead = run.elapsed;
       }
+      // Real seconds from the closure until the runner reaches the gate (speed keeps ramping meanwhile).
+      const gate = run.junction.gateDist, t0 = lead;
+      for (let t = 0; t < 10 && run.dist < gate - 1e-6 && lead !== null; t += DT) LT.step(run, DT, autopilot(LT, run));
+      lead = lead === null ? null : run.elapsed - t0;
       ok(lead !== null && lead >= 3.0, 'start ' + s + ' lead ' + lead);
     }
   });
@@ -239,17 +243,17 @@
       const run = LT.createRun(g, { start: s, rng: LT.mulberry32(seed) });
       const passes = [];
       for (let t = 0; t < 90 && run.status === 'running'; t += DT)
-        for (const e of LT.step(run, DT, dodger(LT, run))) if (e.type === 'pass') passes.push(run.segment);
-      const sp = run.speed, rows = new Map();
+        for (const e of LT.step(run, DT, dodger(LT, run))) if (e.type === 'pass') passes.push(Object.assign({ sp: run.speed }, run.segment));
+      const rows = new Map();
       for (const o of run.obstacles) { if (!rows.has(o.z)) rows.set(o.z, []); rows.get(o.z).push(o); }
       for (const seg of passes) for (const o of run.obstacles) {
-        const end = seg.startDist + seg.len;
+        const end = seg.startDist + seg.len, sp = seg.sp; // windows use the speed when the segment spawned
         ok(!(o.z >= seg.startDist && o.z < seg.startDist + C.GATE_CLEAR_S * sp), 'after gate seed ' + seed);
         ok(!(o.z > end - C.APPROACH_S * sp && o.z <= end), 'approach zone seed ' + seed + ' start ' + s);
       }
       for (const [, r] of rows) ok(r.filter(o => o.type === 'car').length < 3, 'three cars');
       const zs = [...rows.keys()].sort((a, b) => a - b);
-      for (let i = 1; i < zs.length; i++) ok(zs[i] - zs[i - 1] >= 1.1 * sp - 1e-6, 'row spacing');
+      for (let i = 1; i < zs.length; i++) ok(zs[i] - zs[i - 1] >= 1.1 * run.baseSpeed - 1e-6, 'row spacing');
     }
   });
   T('full run per start with obstacles (dodger wins)', (LT, json) => {
@@ -280,6 +284,23 @@
   T('network: >= 3 s to read every sign', (LT, json, net) => {
     const g = LT.buildGraph(net);
     for (const e of g.edges) ok(e.px / LT.CFG.PX_PER_S >= 3.4, 'edge ' + e.key + ' too short');
+  });
+
+  T('speed ramps up and caps', (LT, json) => {
+    const run = LT.createRun(LT.buildGraph(json), { start: '1', obstacles: false });
+    const v0 = run.speed; let v1 = null, vMax = 0;
+    for (let t = 0; t < 40 && run.status === 'running'; t += DT) {
+      LT.step(run, DT, autopilot(LT, run));
+      if (v1 === null && run.elapsed >= 1) v1 = run.speed;
+      vMax = Math.max(vMax, run.speed);
+    }
+    ok(v1 > v0, 'faster after 1 s'); ok(vMax > v0 * 1.5, 'much faster later: ' + (vMax / v0).toFixed(2));
+    ok(vMax <= v0 * LT.CFG.SPEED_MAX + 1e-9, 'capped');
+  });
+  T('travelTime matches simulated ramp', (LT) => {
+    const v0 = LT.CFG.PX_PER_S * LT.CFG.U_PER_PX;
+    let d = 0, t = 0; while (d < 400) { d += v0 * Math.min(LT.CFG.SPEED_MAX, 1 + LT.CFG.SPEED_RAMP * t) * 0.001; t += 0.001; }
+    near(LT.travelTime(400), t, 0.01);
   });
 
   root.__LT_T = { T, eq, ok, near, firstClosure, autopilot, simulate, dodger };
