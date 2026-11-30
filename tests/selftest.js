@@ -1,0 +1,269 @@
+// Shared logic checks. Node: tests/run.mjs. Browser: index.html#selftest.
+// Each test: { name, fn(LT, json) } — throws on failure.
+(function (root) {
+  const LT_TESTS = [];
+  const T = (name, fn) => LT_TESTS.push({ name, fn });
+  const eq = (a, b, msg) => {
+    const A = JSON.stringify(a), B = JSON.stringify(b);
+    if (A !== B) throw new Error((msg ? msg + ': ' : '') + 'expected ' + B + ' got ' + A);
+  };
+  const ok = (c, msg) => { if (!c) throw new Error(msg || 'assertion failed'); };
+  const near = (a, b, tol, msg) => { if (!(Math.abs(a - b) <= tol)) throw new Error((msg || 'near') + ': ' + a + ' vs ' + b); };
+
+  // Walk from start auto-following single exits until the first closure fork; return its closure edge.
+  function firstClosure(LT, g, s) {
+    let cur = s, prev = null, h = LT.initialHeading(g, s, '3');
+    for (let i = 0; i < 10; i++) {
+      const k = LT.closureEdge(g, cur, prev, '3', h);
+      if (k) return k;
+      const ex = LT.usefulExits(g, cur, prev, new Set(), '3', h);
+      if (ex.length !== 1) return null;
+      prev = cur; cur = ex[0].to; h = ex[0].dir;
+    }
+    return null;
+  }
+
+  T('eligible starts', (LT, json) => {
+    const g = LT.buildGraph(json);
+    eq(LT.eligibleStarts(g, '3'), ['1', '5', '6', '8', '9']);
+  });
+  T('edge px and keys', (LT, json) => {
+    const g = LT.buildGraph(json);
+    eq(LT.edgeKey('7', '3'), '3-7');
+    eq(LT.routePx(g, ['1', '2', '5', '6', '7', '3']), 769);
+  });
+  T('relLane', (LT) => {
+    eq(LT.relLane('E', 'N'), -1); eq(LT.relLane('E', 'S'), 1); eq(LT.relLane('E', 'E'), 0);
+    eq(LT.relLane('E', 'W'), null); eq(LT.relLane('W', 'N'), 1); eq(LT.relLane('N', 'E'), 1);
+  });
+  T('initial heading', (LT, json) => {
+    const g = LT.buildGraph(json);
+    eq(['1', '5', '6', '8', '9'].map(s => LT.initialHeading(g, s, '3')), ['N', 'E', 'N', 'N', 'E']);
+  });
+  T('useful exits hide 125 St and backtracking', (LT, json) => {
+    const g = LT.buildGraph(json);
+    eq(LT.usefulExits(g, '2', '5', new Set(), '3', 'N').map(e => e.to), ['3']);
+  });
+  T('union sq westbound: GC right lane, 14 St straight', (LT, json) => {
+    const g = LT.buildGraph(json);
+    eq(LT.usefulExits(g, '7', '8', new Set(), '3', 'W').map(e => [e.to, e.lane]), [['3', 1], ['6', 0]]);
+  });
+  T('union sq eastbound: GC left, Atlantic straight', (LT, json) => {
+    const g = LT.buildGraph(json);
+    eq(LT.usefulExits(g, '7', '6', new Set(), '3', 'E').map(e => [e.to, e.lane]), [['3', -1], ['8', 0]]);
+  });
+  T('closure edge per start', (LT, json) => {
+    const g = LT.buildGraph(json);
+    eq(['1', '5', '6', '8', '9'].map(s => firstClosure(LT, g, s)), ['2-3', '2-5', '6-7', '7-8', '4-9']);
+  });
+  T('closed exit is listed as closed', (LT, json) => {
+    const g = LT.buildGraph(json);
+    const ex = LT.usefulExits(g, '5', null, new Set(['2-5']), '3', 'E');
+    eq(ex.map(e => [e.to, e.lane, e.open]), [['2', -1, false], ['6', 1, true]]);
+  });
+  T('clockFor', (LT, json) => {
+    const g = LT.buildGraph(json);
+    eq(LT.clockFor(g, '1', '3'), 45); eq(LT.clockFor(g, '6', '3'), 31);
+  });
+  T('buildGraph rejects diagonal edge', (LT, json) => {
+    const bad = JSON.parse(JSON.stringify(json)); bad.nodes[0].y += 10;
+    let threw = false; try { LT.buildGraph(bad); } catch (e) { threw = true; }
+    ok(threw, 'diagonal edge must throw');
+  });
+
+
+  // ---------- Task 3: run state machine ----------
+  const DT = 1 / 60;
+  // Steer toward the open exit with the shortest remaining route once signs are visible.
+  function autopilot(LT, run) {
+    const J = run.junction; if (!J || run.dist < J.signsFrom) return [];
+    const open = J.exits.filter(e => e.open);
+    if (!open.length) return [];
+    const len = e => (e.to === run.goal ? 0 : LT.shortestPath(run.g, e.to, run.goal, run.closed, J.node).length);
+    const best = open.slice().sort((a, b) => len(a) - len(b))[0];
+    if (best.lane < run.lane) return ['left'];
+    if (best.lane > run.lane) return ['right'];
+    return [];
+  }
+  function simulate(LT, json, start, policy, opts, maxS) {
+    const g = LT.buildGraph(json);
+    const run = LT.createRun(g, Object.assign({ start }, opts || {}));
+    const events = [];
+    for (let t = 0; t < (maxS || 120) && run.status === 'running'; t += DT) {
+      for (const e of LT.step(run, DT, policy(LT, run, t))) events.push(Object.assign({ t, dist: run.dist }, e));
+    }
+    return { run, events };
+  }
+  const idle = () => [];
+  const traversed = (LT, run) => run.path.slice(1).map((n, i) => LT.edgeKey(run.path[i], n));
+
+  T('full run per start (no obstacles)', (LT, json) => {
+    const want = { '1': ['1','2','5','6','7','3'], '5': ['5','6','7','3'], '6': ['6','5','2','3'],
+                   '8': ['8','9','4','3'], '9': ['9','8','7','3'] };
+    for (const s in want) {
+      const { run } = simulate(LT, json, s, autopilot, { obstacles: false });
+      eq(run.status, 'won', 'start ' + s); eq(run.path, want[s], 'path ' + s);
+      ok(run.timeLeft > 0, 'time left ' + s);
+      eq(run.closed.size, 1, 'one closure ' + s);
+      ok(!traversed(LT, run).includes([...run.closed][0]), 'closed edge traversed ' + s);
+    }
+  });
+  T('closure gives >= 3 s reaction', (LT, json) => {
+    for (const s of ['1', '5', '6', '8', '9']) {
+      const g = LT.buildGraph(json);
+      const run = LT.createRun(g, { start: s, obstacles: false });
+      let lead = null;
+      for (let t = 0; t < 60 && lead === null; t += DT) {
+        for (const e of LT.step(run, DT, [])) if (e.type === 'closure') lead = (run.junction.gateDist - run.dist) / run.speed;
+      }
+      ok(lead !== null && lead >= 3.0, 'start ' + s + ' lead ' + lead);
+    }
+  });
+  T('blocked then recover', (LT, json) => {
+    const g = LT.buildGraph(json);
+    const run = LT.createRun(g, { start: '5', obstacles: false });
+    let blocked = false;
+    for (let t = 0; t < 20 && !blocked; t += DT) blocked = LT.step(run, DT, []).some(e => e.type === 'blocked');
+    ok(blocked && run.blocked, 'blocked at fork in centre lane');
+    const d0 = run.dist, t0 = run.timeLeft;
+    for (let t = 0; t < 1.0 - 1e-9; t += DT) eq(LT.step(run, DT, []).filter(e => e.type === 'blocked').length, 0, 'blocked emitted once');
+    eq(run.dist, d0, 'no movement while blocked'); near(t0 - run.timeLeft, 1.0, 0.02, 'clock runs while blocked');
+    let passed = null;
+    LT.step(run, DT, ['right']);
+    for (let t = 0; t < 0.3 && !passed; t += DT) passed = LT.step(run, DT, []).find(e => e.type === 'pass');
+    ok(passed && passed.to === '6', 'passes to 14 St'); eq(run.segment.to, '6'); eq(run.blocked, false);
+  });
+  T('closed lane blocks', (LT, json) => {
+    const { run, events } = simulate(LT, json, '5', (LT, r, t) => (t < 0.5 && r.lane === 0 ? ['left'] : []), { obstacles: false }, 15);
+    ok(run.blocked, 'still blocked'); ok(!events.some(e => e.type === 'pass' && e.to === '2'), 'never passes closed edge');
+  });
+  T('lane clamp and double tap', (LT, json) => {
+    const run = LT.createRun(LT.buildGraph(json), { start: '5', obstacles: false });
+    LT.step(run, DT, ['left', 'left']); eq(run.lane, -1);
+    LT.step(run, DT, ['left']); eq(run.lane, -1);
+    LT.step(run, DT, ['right', 'right', 'right']); eq(run.lane, 1);
+  });
+  T('no double jump', (LT, json) => {
+    const run = LT.createRun(LT.buildGraph(json), { start: '5', obstacles: false });
+    let jumps = 0, maxY = 0;
+    for (let t = 0; t < 1.0; t += DT) {
+      const ev = LT.step(run, DT, (Math.abs(t) < 1e-9 || Math.abs(t - 0.2) < DT / 2) ? ['jump'] : []);
+      jumps += ev.filter(e => e.type === 'jump').length; maxY = Math.max(maxY, run.y);
+    }
+    eq(jumps, 1); ok(maxY > 1.2, 'jump height ' + maxY); eq(run.y, 0);
+  });
+  T('lose by time', (LT, json) => {
+    const { run, events } = simulate(LT, json, '1', idle, { obstacles: false });
+    eq(run.status, 'lost'); ok(events.some(e => e.type === 'lose')); eq(run.timeLeft, 0); eq(run.lossReason, 'time');
+  });
+  T('reset is clean', (LT, json) => {
+    const g = LT.buildGraph(json);
+    simulate(LT, json, '1', idle, { obstacles: false });
+    const run = LT.createRun(g, { start: '1', obstacles: false });
+    eq(run.timeLeft, LT.clockFor(g, '1', '3')); eq(run.closed.size, 0); eq(run.path, ['1']);
+    eq(run.lane, 0); eq(run.hits, 0); eq(run.status, 'running'); eq(run.banner, null);
+  });
+  T('runProgress follows segment', (LT, json) => {
+    const g = LT.buildGraph(json);
+    const run = LT.createRun(g, { start: '1', obstacles: false });
+    eq(LT.runProgress(run), { from: '1', to: null, t: 0 });
+    let p = null;
+    for (let t = 0; t < 30 && !p; t += DT) { LT.step(run, DT, []); if (run.segment) p = LT.runProgress(run); }
+    eq([p.from, p.to], ['1', '2']); ok(p.t >= 0 && p.t < 0.05);
+  });
+
+  // ---------- Task 4: obstacles ----------
+  function runFor(LT, json, start, seconds, policy, opts) {
+    const run = LT.createRun(LT.buildGraph(json), Object.assign({ start }, opts || {}));
+    const events = [];
+    for (let t = 0; t < seconds - 1e-9; t += DT) for (const e of LT.step(run, DT, policy(run, t))) events.push(e);
+    return { run, events };
+  }
+  // Autopilot that also dodges cars and jumps bags.
+  function dodger(LT, run) {
+    const ahead = run.obstacles.filter(o => !o.hit && !o.passed && o.z > run.dist && o.z - run.dist < 0.9 * run.speed);
+    const row = ahead.length ? ahead.filter(o => o.z === Math.min(...ahead.map(a => a.z))) : [];
+    const mine = row.find(o => o.lane === run.lane);
+    if (mine && mine.type === 'car') {
+      const free = [-1, 0, 1].filter(l => !row.some(o => o.lane === l && o.type === 'car'));
+      const tgt = free.sort((a, b) => Math.abs(a - run.lane) - Math.abs(b - run.lane))[0];
+      return [tgt < run.lane ? 'left' : 'right'];
+    }
+    if (mine && mine.type === 'bag' && mine.z - run.dist < 0.3 * run.speed && run.y === 0) return ['jump'];
+    if (row.some(o => o.type === 'car')) return [];
+    return autopilot(LT, run);
+  }
+
+  T('hit ends the run', (LT, json) => {
+    const { run, events } = runFor(LT, json, '5', 3, () => []);
+    eq(events.filter(e => e.type === 'hit').length, 1); eq(run.hits, 1);
+    eq(run.status, 'lost'); eq(run.lossReason, 'hit'); ok(events.some(e => e.type === 'lose'));
+    ok(run.timeLeft > 0, 'clock untouched by the crash');
+  });
+  T('jump clears bag', (LT, json) => {
+    const { run } = runFor(LT, json, '5', 3, (r, t) => (Math.abs(t - 1.7) < DT / 2 ? ['jump'] : []));
+    eq(run.hits, 0); eq(run.dodged, 1);
+  });
+  T('jump into car still hits', (LT, json) => {
+    const { run, events } = runFor(LT, json, '5', 4.5, (r, t) => (Math.abs(t - 1.7) < DT / 2 || Math.abs(t - 3.7) < DT / 2 ? ['jump'] : []));
+    const hits = events.filter(e => e.type === 'hit');
+    eq(hits.length, 1); eq(hits[0].obstacle.type, 'car'); eq(run.status, 'lost');
+  });
+  T('dodge left and right', (LT, json) => {
+    for (const k of ['left', 'right']) {
+      const { run } = runFor(LT, json, '5', 3, (r, t) => (Math.abs(t - 1.0) < DT / 2 ? [k] : []));
+      eq(run.hits, 0, k); eq(run.dodged, 1, k);
+    }
+  });
+  T('spawn rules', (LT, json) => {
+    const C = LT.CFG, g = LT.buildGraph(json);
+    for (let seed = 1; seed <= 40; seed++) for (const s of ['1', '5', '6', '8', '9']) {
+      const run = LT.createRun(g, { start: s, rng: LT.mulberry32(seed) });
+      const passes = [];
+      for (let t = 0; t < 90 && run.status === 'running'; t += DT)
+        for (const e of LT.step(run, DT, dodger(LT, run))) if (e.type === 'pass') passes.push(run.segment);
+      const sp = run.speed, rows = new Map();
+      for (const o of run.obstacles) { if (!rows.has(o.z)) rows.set(o.z, []); rows.get(o.z).push(o); }
+      for (const seg of passes) for (const o of run.obstacles) {
+        const end = seg.startDist + seg.len;
+        ok(!(o.z >= seg.startDist && o.z < seg.startDist + C.GATE_CLEAR_S * sp), 'after gate seed ' + seed);
+        ok(!(o.z > end - C.APPROACH_S * sp && o.z <= end), 'approach zone seed ' + seed + ' start ' + s);
+      }
+      for (const [, r] of rows) ok(r.filter(o => o.type === 'car').length < 3, 'three cars');
+      const zs = [...rows.keys()].sort((a, b) => a - b);
+      for (let i = 1; i < zs.length; i++) ok(zs[i] - zs[i - 1] >= 1.1 * sp - 1e-6, 'row spacing');
+    }
+  });
+  T('full run per start with obstacles (dodger wins)', (LT, json) => {
+    const g = LT.buildGraph(json);
+    for (let seed = 1; seed <= 10; seed++) for (const s of ['1', '5', '6', '8', '9']) {
+      const run = LT.createRun(g, { start: s, rng: LT.mulberry32(seed) });
+      for (let t = 0; t < 90 && run.status === 'running'; t += DT) LT.step(run, DT, dodger(LT, run));
+      eq(run.status, 'won', 'seed ' + seed + ' start ' + s + ' hits ' + run.hits);
+    }
+  });
+
+  // ---------- Network map (maps/last-train-nyc.json) ----------
+  T('4-way start keeps the 3 forward exits', (LT, json, net) => {
+    const g = LT.buildGraph(net);
+    const h = LT.initialHeading(g, '2', '3');
+    eq(LT.usefulExits(g, '2', null, new Set(), '3', h).length, 3);
+  });
+  T('network: every start is winnable after its closure', (LT, json, net) => {
+    const g = LT.buildGraph(net);
+    for (const s of LT.eligibleStarts(g, '3')) {
+      const p = LT.plannedRoute(g, s, '3');
+      ok(p.closed, 'closure for ' + s); eq(p.path[p.path.length - 1], '3', 'route ends at goal from ' + s);
+      ok(LT.routePx(g, p.path) <= 1100, 'route too long from ' + s);
+      const { run } = simulate(LT, net, s, autopilot, { obstacles: false });
+      eq(run.status, 'won', 'autopilot from ' + s);
+    }
+  });
+  T('network: >= 3 s to read every sign', (LT, json, net) => {
+    const g = LT.buildGraph(net);
+    for (const e of g.edges) ok(e.px / LT.CFG.PX_PER_S >= 3.4, 'edge ' + e.key + ' too short');
+  });
+
+  root.__LT_T = { T, eq, ok, near, firstClosure, autopilot, simulate, dodger };
+  if (typeof module !== 'undefined' && module.exports) module.exports = LT_TESTS; else root.LT_TESTS = LT_TESTS;
+})(typeof window !== 'undefined' ? window : globalThis);

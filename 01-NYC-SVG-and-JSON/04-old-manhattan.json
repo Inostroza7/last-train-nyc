@@ -1,0 +1,102 @@
+{
+  "track": "NYC",
+  "slug": "old-manhattan",
+  "title": "Old Manhattan Blocks",
+  "desc": "Original period-style board; paired with an 1894 Sanborn source",
+  "mechanic": "Match three clues to the right storefront before the gates close.",
+  "theme": "archive",
+  "nodes": [
+    {
+      "id": "1",
+      "label": "Ferry Slip",
+      "x": 213,
+      "y": 342,
+      "group": 0
+    },
+    {
+      "id": "2",
+      "label": "Print Shop",
+      "x": 353,
+      "y": 151,
+      "group": 1
+    },
+    {
+      "id": "3",
+      "label": "Market Row",
+      "x": 519,
+      "y": 244,
+      "group": 2
+    },
+    {
+      "id": "4",
+      "label": "Firehouse",
+      "x": 714,
+      "y": 151,
+      "group": 3
+    },
+    {
+      "id": "5",
+      "label": "Rail Depot",
+      "x": 814,
+      "y": 344,
+      "group": 1
+    },
+    {
+      "id": "6",
+      "label": "Archive",
+      "x": 534,
+      "y": 383,
+      "group": 3
+    }
+  ],
+  "edges": [
+    {
+      "source": "1",
+      "target": "2",
+      "group": 0
+    },
+    {
+      "source": "2",
+      "target": "3",
+      "group": 0
+    },
+    {
+      "source": "3",
+      "target": "4",
+      "group": 0
+    },
+    {
+      "source": "4",
+      "target": "5",
+      "group": 0
+    },
+    {
+      "source": "3",
+      "target": "6",
+      "group": 1
+    },
+    {
+      "source": "1",
+      "target": "6",
+      "group": 1
+    },
+    {
+      "source": "6",
+      "target": "5",
+      "group": 1
+    }
+  ],
+  "source": "https://www.loc.gov/resource/g3804nm.g3804nm_g06116189401/",
+  "source_title": "Library of Congress: 1894 Manhattan/Bronx Sanborn sheets",
+  "notes": "The archived sheets linked here are public domain per the Library of Congress. This is an original board, not a reproduction.",
+  "filename": "04-old-manhattan",
+  "viewBox": [
+    0,
+    0,
+    1000,
+    500
+  ],
+  "start": "1",
+  "exampleGoal": "6",
+  "mapStatus": "Original game schematic"
+}

@@ -1,0 +1,286 @@
+// Last Train NYC — game logic. Pure: no DOM, no THREE. Browser global `LT`, Node `module.exports`.
+(function (root) {
+  'use strict';
+  const LT = {};
+  LT.GOAL = '3';
+  LT.CFG = {
+    PX_PER_S: 26.5, RUNIN_S: 8, SLACK_S: 8, APPROACH_S: 3.5, CLOSE_LEAD_S: 3.5, GATE_CLEAR_S: 1.5,
+    U_PER_PX: 0.5, LANE_TWEEN: 18, JUMP_S: 0.6, JUMP_H: 1.6, BAG_H: 0.8,
+    KNOCK_S: 0.4, KNOCK_SPEED: 0.35,
+  };
+
+  const VEC = { N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0] };
+  const byNum = (a, b) => Number(a) - Number(b);
+  LT.edgeKey = (a, b) => [a, b].sort(byNum).join('-');
+
+  LT.buildGraph = function (json) {
+    const nodes = new Map(), adj = new Map(), edges = [];
+    for (const n of json.nodes) {
+      const id = String(n.id);
+      nodes.set(id, { id, label: n.label, x: n.x, y: n.y, group: n.group || 0 });
+      adj.set(id, []);
+    }
+    for (const e of json.edges) {
+      const a = String(e.source), b = String(e.target), A = nodes.get(a), B = nodes.get(b);
+      if (!A || !B) throw new Error('edge to unknown node ' + a + '-' + b);
+      if (A.x !== B.x && A.y !== B.y) throw new Error('edge not axis-aligned: ' + a + '-' + b);
+      adj.get(a).push(b); adj.get(b).push(a);
+      edges.push({ a, b, key: LT.edgeKey(a, b), px: Math.abs(A.x - B.x) + Math.abs(A.y - B.y), group: e.group || 0 });
+    }
+    for (const l of adj.values()) l.sort(byNum);
+    const lines = new Map((json.lines || []).map(l => [l.group, l.color]));
+    return { nodes, adj, edges, lines };
+  };
+
+  LT.dirOf = function (g, a, b) {
+    const A = g.nodes.get(a), B = g.nodes.get(b);
+    if (A.x === B.x) return B.y < A.y ? 'N' : 'S';
+    return B.x > A.x ? 'E' : 'W';
+  };
+
+  // Lane for an exit relative to heading (y-down map space): -1 left, 0 straight, 1 right, null backwards.
+  LT.relLane = function (heading, dir) {
+    const h = VEC[heading], d = VEC[dir];
+    const dot = h[0] * d[0] + h[1] * d[1];
+    if (dot === 1) return 0;
+    if (dot === -1) return null;
+    return h[0] * d[1] - h[1] * d[0];
+  };
+
+  // BFS by hops; neighbour order (numeric) breaks ties; never enters `avoid`.
+  LT.shortestPath = function (g, from, to, closed, avoid) {
+    closed = closed || new Set();
+    const prev = new Map([[from, null]]), q = [from];
+    while (q.length) {
+      const c = q.shift();
+      if (c === to) break;
+      for (const n of g.adj.get(c)) {
+        if (prev.has(n) || n === avoid || closed.has(LT.edgeKey(c, n))) continue;
+        prev.set(n, c); q.push(n);
+      }
+    }
+    if (!prev.has(to)) return null;
+    const path = [];
+    for (let c = to; c !== null; c = prev.get(c)) path.unshift(c);
+    return path;
+  };
+
+  LT.routePx = function (g, path) {
+    let px = 0;
+    for (let i = 1; i < path.length; i++) {
+      const A = g.nodes.get(path[i - 1]), B = g.nodes.get(path[i]);
+      px += Math.abs(A.x - B.x) + Math.abs(A.y - B.y);
+    }
+    return px;
+  };
+
+  LT.eligibleStarts = function (g, goal) {
+    return [...g.nodes.keys()].filter(id => {
+      const p = LT.shortestPath(g, id, goal, new Set());
+      return p && p.length - 1 >= 2;
+    }).sort(byNum);
+  };
+
+  // Neighbours worth offering, ignoring heading: not prev, and goal reachable from them without passing cur.
+  function usefulTargets(g, cur, prev, closed, goal) {
+    return g.adj.get(cur).filter(n => n !== prev &&
+      (n === goal || LT.shortestPath(g, n, goal, closed, cur) !== null));
+  }
+
+  LT.usefulExits = function (g, cur, prev, closed, goal, heading) {
+    closed = closed || new Set();
+    return usefulTargets(g, cur, prev, closed, goal)
+      .map(to => {
+        const dir = LT.dirOf(g, cur, to);
+        return { to, dir, lane: LT.relLane(heading, dir), open: !closed.has(LT.edgeKey(cur, to)) };
+      })
+      .filter(e => e.lane !== null);
+  };
+
+  LT.initialHeading = function (g, start, goal) {
+    // Heading that keeps the most useful exits in front (a 4-way start must drop one); N,E,S,W breaks ties.
+    const targets = usefulTargets(g, start, null, new Set(), goal);
+    let best = null, bestN = -1;
+    for (const h of ['N', 'E', 'S', 'W']) {
+      const n = targets.filter(t => LT.relLane(h, LT.dirOf(g, start, t)) !== null).length;
+      if (n > bestN) { best = h; bestN = n; }
+    }
+    return best;
+  };
+
+  // Edge to close at a fork (>=2 useful exits): first edge of the shortest route. Null when not a fork.
+  LT.closureEdge = function (g, node, prev, goal, heading) {
+    if (LT.usefulExits(g, node, prev, new Set(), goal, heading).length < 2) return null;
+    const p = LT.shortestPath(g, node, goal, new Set(), prev);
+    return p && p.length > 1 ? LT.edgeKey(node, p[1]) : null;
+  };
+
+  // Route a player would run: auto-follow to the first fork, close its shortest exit, then shortest open route.
+  LT.plannedRoute = function (g, start, goal) {
+    let cur = start, prev = null, h = LT.initialHeading(g, start, goal);
+    const path = [start];
+    for (let i = 0; i < 20 && cur !== goal; i++) {
+      const k = LT.closureEdge(g, cur, prev, goal, h);
+      if (k) {
+        const rest = LT.shortestPath(g, cur, goal, new Set([k]), prev);
+        return { path: path.concat(rest.slice(1)), closed: k };
+      }
+      const ex = LT.usefulExits(g, cur, prev, new Set(), goal, h);
+      prev = cur; cur = ex[0].to; h = ex[0].dir; path.push(cur);
+    }
+    return { path, closed: null };
+  };
+
+  LT.clockFor = function (g, start, goal) {
+    const C = LT.CFG, r = LT.plannedRoute(g, start, goal);
+    return Math.round(C.RUNIN_S + LT.routePx(g, r.path) / C.PX_PER_S + C.SLACK_S);
+  };
+
+  // ---------- Run state machine ----------
+  function makeJunction(run, node, prev, heading, startDist, gateDist) {
+    const C = LT.CFG, g = run.g;
+    const isGoal = node === run.goal;
+    const exits = isGoal ? [] : LT.usefulExits(g, node, prev, run.closed, run.goal, heading);
+    const closureKey = (!isGoal && !run.closureDone) ? LT.closureEdge(g, node, prev, run.goal, heading) : null;
+    return {
+      node, prev, exits, isGoal, gateDist, arrived: false,
+      isClosureFork: !!closureKey, closureKey,
+      signsFrom: Math.max(startDist, gateDist - C.APPROACH_S * run.speed),
+    };
+  }
+
+  LT.createRun = function (g, opts) {
+    const C = LT.CFG;
+    opts = Object.assign({ goal: LT.GOAL, rng: Math.random, obstacles: true }, opts);
+    const start = opts.start, goal = opts.goal;
+    const clock = LT.clockFor(g, start, goal);
+    const run = {
+      g, goal, opts, rng: opts.rng, speed: C.PX_PER_S * C.U_PER_PX,
+      status: 'running', clock, timeLeft: clock, elapsed: 0,
+      dist: 0, lane: 0, laneX: 0, y: 0, jt: -1,
+      heading: LT.initialHeading(g, start, goal), path: [start], closed: new Set(), closureDone: false,
+      segment: null, junction: null, blocked: false, knockT: 0,
+      obstacles: [], dodged: 0, hits: 0, banner: null, lossReason: null,
+    };
+    run.junction = makeJunction(run, start, null, run.heading, 0, C.RUNIN_S * run.speed);
+    run.junction.arrived = true; // already standing on the start platform
+    if (opts.obstacles && LT.tutorialObstacles) run.obstacles = LT.tutorialObstacles(run.speed);
+    return run;
+  };
+
+  LT.runProgress = function (run) {
+    const s = run.segment;
+    if (!s) return { from: run.path[0], to: null, t: 0 };
+    return { from: s.from, to: s.to, t: Math.min(1, Math.max(0, (run.dist - s.startDist) / s.len)) };
+  };
+
+  function takeExit(run, J, exit, events) {
+    const C = LT.CFG, g = run.g;
+    const A = g.nodes.get(J.node), B = g.nodes.get(exit.to);
+    const len = (Math.abs(A.x - B.x) + Math.abs(A.y - B.y)) * C.U_PER_PX;
+    run.blocked = false; run.banner = null; run.heading = exit.dir;
+    run.segment = { from: J.node, to: exit.to, startDist: J.gateDist, len };
+    run.junction = makeJunction(run, exit.to, J.node, exit.dir, J.gateDist, J.gateDist + len);
+    events.push({ type: 'pass', from: J.node, to: exit.to });
+    if (run.opts.obstacles && LT.spawnObstacles) LT.spawnObstacles(run, J.gateDist, J.gateDist + len);
+  }
+
+  LT.step = function (run, dt, actions) {
+    const C = LT.CFG, events = [];
+    if (run.status !== 'running') return events;
+    for (const a of actions || []) {
+      if (a === 'left' || a === 'right') {
+        const n = Math.max(-1, Math.min(1, run.lane + (a === 'left' ? -1 : 1)));
+        if (n !== run.lane) { run.lane = n; events.push({ type: 'move' }); }
+      } else if (a === 'jump' && run.jt < 0) {
+        run.jt = 0; events.push({ type: 'jump' });
+      }
+    }
+    run.elapsed += dt; run.timeLeft -= dt;
+    run.laneX += (run.lane - run.laneX) * (1 - Math.exp(-C.LANE_TWEEN * dt));
+    if (run.jt >= 0) {
+      run.jt += dt;
+      const p = run.jt / C.JUMP_S;
+      if (p >= 1) { run.jt = -1; run.y = 0; } else run.y = C.JUMP_H * 4 * p * (1 - p);
+    }
+    run.knockT = Math.max(0, run.knockT - dt);
+
+    const v = run.blocked ? 0 : run.speed * (run.knockT > 0 ? C.KNOCK_SPEED : 1);
+    run.dist += v * dt;
+
+    const J = run.junction;
+    if (J.isClosureFork && !run.closureDone && J.gateDist - run.dist <= C.CLOSE_LEAD_S * run.speed) {
+      run.closed.add(J.closureKey); run.closureDone = true; run.banner = 'Service change';
+      J.exits = LT.usefulExits(run.g, J.node, J.prev, run.closed, run.goal, run.heading);
+      run.obstacles = run.obstacles.filter(o => !(o.z > run.dist && o.z <= J.gateDist));
+      events.push({ type: 'closure', key: J.closureKey });
+    }
+    if (LT.collide) LT.collide(run, events);
+    if (run.status !== 'running') return events;
+
+    if (run.dist >= J.gateDist) {
+      if (!J.arrived) {
+        J.arrived = true; run.path.push(J.node); events.push({ type: 'arrive', node: J.node });
+        if (J.isGoal) { run.status = 'won'; run.dist = J.gateDist; events.push({ type: 'win' }); return events; }
+      }
+      const settled = Math.abs(run.laneX - run.lane) < 0.15 ? run.lane : null;
+      const open = J.exits.filter(e => e.open);
+      const exit = (!J.isClosureFork && open.length === 1) ? open[0] : open.find(e => e.lane === settled);
+      if (exit) takeExit(run, J, exit, events);
+      else {
+        run.dist = J.gateDist;
+        if (!run.blocked) { run.blocked = true; events.push({ type: 'blocked', node: J.node }); }
+      }
+    }
+    if (run.timeLeft <= 0) { run.timeLeft = 0; run.status = 'lost'; run.lossReason = 'time'; events.push({ type: 'lose' }); }
+    return events;
+  };
+
+  // ---------- Obstacles ----------
+  LT.mulberry32 = function (a) {
+    return function () {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  };
+
+  LT.tutorialObstacles = function (speed) {
+    return [
+      { z: 2 * speed, lane: 0, type: 'bag', hit: false, passed: false },
+      { z: 4 * speed, lane: 0, type: 'car', hit: false, passed: false },
+    ];
+  };
+
+  // Rows between gate-clear and approach zone; spacing 1.1–1.8 s; never 3 cars in one row.
+  // ponytail: no free-lane adjacency rule — 1.1 s spacing allows two lane changes, so any free lane is reachable.
+  LT.spawnObstacles = function (run, fromDist, toDist) {
+    const C = LT.CFG, sp = run.speed, rnd = run.rng;
+    const a = fromDist + C.GATE_CLEAR_S * sp, b = toDist - C.APPROACH_S * sp;
+    const pick = arr => arr[Math.floor(rnd() * arr.length)];
+    for (let z = a; z <= b; z += (1.1 + 0.7 * rnd()) * sp) {
+      const lanes = [-1, 0, 1].sort(() => rnd() - 0.5);
+      const pattern = pick(['bag', 'car', 'bag+car', 'car+car']);
+      const types = pattern.split('+');
+      types.forEach((type, i) => run.obstacles.push({ z, lane: lanes[i], type, hit: false, passed: false }));
+    }
+  };
+
+  LT.collide = function (run, events) {
+    const C = LT.CFG;
+    for (const o of run.obstacles) {
+      if (o.hit || o.passed) continue;
+      if (run.dist > o.z + 0.6) { o.passed = true; run.dodged++; continue; }
+      if (Math.abs(run.dist - o.z) >= 0.6 || Math.abs(run.laneX - o.lane) >= 0.5) continue;
+      if (o.type === 'bag' && (o.cleared || run.y > C.BAG_H)) { o.cleared = true; continue; }
+      // Crash = game over (user rule). Clock is left as is for the summary.
+      o.hit = true; run.hits++; run.knockT = C.KNOCK_S;
+      run.status = 'lost'; run.lossReason = 'hit';
+      events.push({ type: 'hit', obstacle: o }, { type: 'lose' });
+      return;
+    }
+  };
+
+  if (typeof module !== 'undefined' && module.exports) module.exports = LT; else root.LT = LT;
+})(typeof window !== 'undefined' ? window : globalThis);

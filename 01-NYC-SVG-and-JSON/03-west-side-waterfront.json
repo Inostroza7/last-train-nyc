@@ -1,0 +1,102 @@
+{
+  "track": "NYC",
+  "slug": "west-side-waterfront",
+  "title": "West Side Waterfront",
+  "desc": "NYC-inspired board with real landmarks; connections are game routes",
+  "mechanic": "Deliver a package from Pier 60 with one route blocked.",
+  "theme": "coast",
+  "nodes": [
+    {
+      "id": "1",
+      "label": "Battery Park",
+      "x": 215,
+      "y": 345,
+      "group": 0
+    },
+    {
+      "id": "2",
+      "label": "Pier 25",
+      "x": 317,
+      "y": 289,
+      "group": 0
+    },
+    {
+      "id": "3",
+      "label": "Little Island",
+      "x": 445,
+      "y": 230,
+      "group": 1
+    },
+    {
+      "id": "4",
+      "label": "Pier 60",
+      "x": 569,
+      "y": 190,
+      "group": 2
+    },
+    {
+      "id": "5",
+      "label": "High Line",
+      "x": 694,
+      "y": 268,
+      "group": 1
+    },
+    {
+      "id": "6",
+      "label": "Hudson Yards",
+      "x": 842,
+      "y": 194,
+      "group": 3
+    }
+  ],
+  "edges": [
+    {
+      "source": "1",
+      "target": "2",
+      "group": 0
+    },
+    {
+      "source": "2",
+      "target": "3",
+      "group": 0
+    },
+    {
+      "source": "3",
+      "target": "4",
+      "group": 0
+    },
+    {
+      "source": "4",
+      "target": "6",
+      "group": 0
+    },
+    {
+      "source": "4",
+      "target": "5",
+      "group": 1
+    },
+    {
+      "source": "5",
+      "target": "6",
+      "group": 1
+    },
+    {
+      "source": "3",
+      "target": "5",
+      "group": 1
+    }
+  ],
+  "source": "https://hudsonriverpark.org/",
+  "source_title": "Hudson River Park",
+  "notes": null,
+  "filename": "03-west-side-waterfront",
+  "viewBox": [
+    0,
+    0,
+    1000,
+    500
+  ],
+  "start": "1",
+  "exampleGoal": "6",
+  "mapStatus": "Original game schematic"
+}

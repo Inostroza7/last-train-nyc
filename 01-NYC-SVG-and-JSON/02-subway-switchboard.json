@@ -1,0 +1,138 @@
+{
+  "track": "NYC",
+  "slug": "subway-switchboard",
+  "title": "Subway Switchboard",
+  "desc": "Transit-inspired graph using real station names, not an MTA route map",
+  "mechanic": "Close one connection. Find a new route before the timer runs out.",
+  "theme": "transit",
+  "nodes": [
+    {
+      "id": "1",
+      "label": "125 St",
+      "x": 190,
+      "y": 155,
+      "group": 0
+    },
+    {
+      "id": "2",
+      "label": "Times Sq",
+      "x": 383,
+      "y": 155,
+      "group": 0
+    },
+    {
+      "id": "3",
+      "label": "Grand Central",
+      "x": 585,
+      "y": 155,
+      "group": 0
+    },
+    {
+      "id": "4",
+      "label": "Queensboro Plaza",
+      "x": 811,
+      "y": 155,
+      "group": 0
+    },
+    {
+      "id": "5",
+      "label": "34 St",
+      "x": 383,
+      "y": 247,
+      "group": 1
+    },
+    {
+      "id": "6",
+      "label": "14 St",
+      "x": 383,
+      "y": 342,
+      "group": 1
+    },
+    {
+      "id": "7",
+      "label": "Union Sq",
+      "x": 585,
+      "y": 342,
+      "group": 2
+    },
+    {
+      "id": "8",
+      "label": "Atlantic Av",
+      "x": 811,
+      "y": 342,
+      "group": 2
+    },
+    {
+      "id": "9",
+      "label": "Court Sq",
+      "x": 811,
+      "y": 247,
+      "group": 0
+    }
+  ],
+  "edges": [
+    {
+      "source": "1",
+      "target": "2",
+      "group": 0
+    },
+    {
+      "source": "2",
+      "target": "3",
+      "group": 0
+    },
+    {
+      "source": "3",
+      "target": "4",
+      "group": 0
+    },
+    {
+      "source": "2",
+      "target": "5",
+      "group": 1
+    },
+    {
+      "source": "5",
+      "target": "6",
+      "group": 1
+    },
+    {
+      "source": "6",
+      "target": "7",
+      "group": 2
+    },
+    {
+      "source": "7",
+      "target": "8",
+      "group": 2
+    },
+    {
+      "source": "4",
+      "target": "9",
+      "group": 0
+    },
+    {
+      "source": "9",
+      "target": "8",
+      "group": 1
+    },
+    {
+      "source": "3",
+      "target": "7",
+      "group": 2
+    }
+  ],
+  "source": "https://www.mta.info/maps",
+  "source_title": "MTA maps",
+  "notes": null,
+  "filename": "02-subway-switchboard",
+  "viewBox": [
+    0,
+    0,
+    1000,
+    500
+  ],
+  "start": "1",
+  "exampleGoal": "9",
+  "mapStatus": "Original game schematic"
+}
