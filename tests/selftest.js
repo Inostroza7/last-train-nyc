@@ -115,7 +115,7 @@
       const run = LT.createRun(g, { start: s, obstacles: false });
       let lead = null;
       for (let t = 0; t < 60 && lead === null; t += DT) {
-        for (const e of LT.step(run, DT, [])) if (e.type === 'closure') lead = (run.junction.gateDist - run.dist) / run.speed;
+        for (const e of LT.step(run, DT, autopilot(LT, run))) if (e.type === 'closure') lead = (run.junction.gateDist - run.dist) / run.speed;
       }
       ok(lead !== null && lead >= 3.0, 'start ' + s + ' lead ' + lead);
     }
@@ -133,13 +133,14 @@
     ok(passed && passed.to === '6', 'passes to 14 St'); eq(run.segment.to, '6'); eq(run.blocked, false);
   });
   T('closed lane blocks', (LT, json) => {
-    const { run, events } = simulate(LT, json, '5', (LT, r, t) => (t < 0.5 && r.lane === 0 ? ['left'] : []), { obstacles: false }, 15);
+    const { run, events } = simulate(LT, json, '5', (LT, r) => LT.canTurn(r) ? ['left'] : [], { obstacles: false }, 15);
     ok(run.blocked, 'still blocked'); ok(!events.some(e => e.type === 'pass' && e.to === '2'), 'never passes closed edge');
   });
   T('being in the correct lane never selects a side street', (LT, json) => {
-    const { run } = simulate(LT, json, '5', (LT, r, t) => t === 0 ? ['right'] : [], { obstacles: false }, 9);
+    const { run } = simulate(LT, json, '1', (LT, r, t) => t === 0 ? ['right'] : [], { obstacles: false }, 9);
+    eq(run.junction.exits.map(e => e.lane), [1], 'single right turn');
     ok(run.blocked); eq(run.lane, 1); eq(run.segment, null); eq(run.turn, null);
-    eq(LT.step(run, DT, ['left']).filter(e => e.type === 'pass').length, 0, 'closed turn rejected');
+    eq(LT.step(run, DT, ['left']).filter(e => e.type === 'pass').length, 0, 'unavailable turn rejected');
     eq(LT.step(run, DT, ['right']).filter(e => e.type === 'pass').length, 1);
     eq(run.turn.direction, 1); eq(run.lane, 0);
     for (let t = 0; t <= LT.CFG.TURN_S; t += DT) LT.step(run, DT, []);

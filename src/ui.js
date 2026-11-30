@@ -17,13 +17,16 @@
       </div>
       <button id="btn-pause" class="pause" aria-label="Pause run"><span aria-hidden="true">Ⅱ</span></button>
       <div class="banner" id="banner" hidden>Service change</div>
-      <div class="exits" id="exits" hidden><span data-l="-1"></span><span data-l="0"></span><span data-l="1"></span></div>
+      <div class="junction-guide" id="junction-guide" hidden>
+        <div class="exits" id="exits"><span data-l="-1"></span><span data-l="0"></span><span data-l="1"></span></div>
+        <p class="turn-hint" id="turn-hint" role="status"></p>
+      </div>
       <div class="overlay" id="ov-start">
         <div class="card">
           <h1>LAST<br>TRAIN <span>NYC</span></h1>
           <p class="goal">Catch the last train at Grand Central.</p>
           <p class="where" id="where"></p>
-          <p class="help">Jump over bags and dodge cars. A crash ends the run.</p>
+          <p class="help">Dodge cars, jump over bags, and steer at intersections. A crash ends the run.</p>
           <button id="btn-start" class="primary">Start run <span aria-hidden="true">→</span></button>
           <p class="keys"><span><kbd>←</kbd> <kbd>→</kbd> Move</span><span><kbd>Space</kbd> Jump</span></p>
           <p class="touch-help">Swipe sideways to move or up to jump.</p>
@@ -88,21 +91,28 @@
   function updateHud() {
     $('clock').textContent = run.timeLeft.toFixed(1).padStart(4, '0');
     $('clock').classList.toggle('low', run.timeLeft < 10);
-    const s = run.segment;
-    $('seg').textContent = run.blocked ? `Blocked at ${name(run.junction.node)} — switch lanes`
+    const s = run.segment, J = run.junction;
+    $('seg').textContent = run.blocked ? `At ${name(J.node)} · Turn to continue`
       : s ? `${name(s.from)} → ${name(s.to)}` : `At ${name(run.path[0])}`;
     $('banner').hidden = !run.banner;
-    // Exit bar mirrors the platform signs: same junction state.
-    const J = run.junction, open = J.exits.filter(e => e.open);
     const show = run.status === 'running' && !J.isGoal && run.dist >= J.signsFrom;
-    const auto = !J.isClosureFork && open.length === 1;
-    $('exits').hidden = !show;
+    const ready = LT.canTurn(run);
+    const turns = J.exits.filter(e => e.open && e.lane !== 0);
+    const queued = turns.find(e => e.lane === J.turnLane);
+    const directions = turns.length === 2 ? 'left or right' : turns[0]?.lane === -1 ? 'left' : 'right';
+    const hint = !show || !turns.length ? ''
+      : queued ? `Turning ${queued.lane < 0 ? 'left' : 'right'} at the intersection`
+      : ready ? `Turn ${directions} now` : `Turn ${directions} when prompted`;
+    const hintEl = $('turn-hint');
+    if (hintEl.textContent !== hint) hintEl.textContent = hint;
+    hintEl.hidden = !hint;
+    hintEl.classList.toggle('active', ready);
+    $('junction-guide').hidden = !show;
     if (show) for (const cell of $('exits').children) {
-      const l = Number(cell.dataset.l), e = auto ? (l === 0 ? open[0] : null) : J.exits.find(x => x.lane === l);
-      const arrow = e ? ARROW[e.lane] : '';
-      cell.textContent = e ? `${arrow} ${name(e.to)}` : '';
+      const l = Number(cell.dataset.l), e = J.exits.find(x => x.lane === l);
+      cell.textContent = e ? `${ARROW[e.lane]} ${name(e.to)}` : '';
       if (e && !e.open) { const sm = document.createElement('small'); sm.textContent = 'Closed'; cell.appendChild(sm); }
-      cell.className = !e ? 'empty' : e.open ? (l === run.lane ? 'open here' : 'open') : 'closed';
+      cell.className = !e ? 'empty' : e.open ? (queued === e ? 'open here' : 'open') : 'closed';
     }
   }
   function end(won) {

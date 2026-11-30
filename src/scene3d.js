@@ -76,33 +76,58 @@
     const mod = (a, n) => ((a % n) + n) % n;
     const nTiles = Math.ceil((FAR + 20) / TILE) + 1;
 
-    // Recycled street tiles, building walls and street lights, keyed by absolute world tile index.
-    const streets = [], sidesL = [], sidesR = [], lights = [];
-    for (let i = 0; i < nTiles; i++) {
-      streets.push(add(A.createStreet(TILE)));
-      sidesL.push(add(A.createStreetSide(-1, TILE, 11 + i)));
-      sidesR.push(add(A.createStreetSide(1, TILE, 31 + i)));
-      const l = add(A.createStreetLight());
-      if (i % 2) l.rotation.y = Math.PI;
-      lights.push(l);
+    function streetTile(seed) {
+      const group = new T.Group();
+      group.add(A.createStreet(TILE), A.createStreetSide(-1, TILE, seed + 11), A.createStreetSide(1, TILE, seed + 31));
+      const light = A.createStreetLight();
+      light.position.set(seed % 2 ? 3.6 : -3.6, 0.18, -TILE / 2);
+      if (seed % 2) light.rotation.y = Math.PI;
+      group.add(light);
+      return group;
     }
+    const tiles = Array.from({ length: nTiles }, (_, i) => add(streetTile(i)));
 
-    // Intersection: cross-street slab with crosswalks covering the gate's tile, plus a corner
-    // subway entrance and street sign carrying the station name (built once per station).
-    const cross = add(new T.Group());
-    const slab = new T.Mesh(new T.BoxGeometry(90, 0.1, TILE + 0.2), new T.MeshLambertMaterial({ color: 0x29343e }));
-    slab.position.set(0, -0.04, -TILE / 2); cross.add(slab);
+    // Cross streets meet the main road at the exact turn point.
+    const HALF_CROSS = TILE / 2;
+    const cross = new T.Group();
+    const slab = new T.Mesh(new T.BoxGeometry(TILE, 0.1, TILE), new T.MeshLambertMaterial({ color: 0x29343e }));
+    slab.position.y = -0.04; cross.add(slab);
     const zebra = new T.MeshBasicMaterial({ color: 0xe8e2cc });
-    for (const z of [-0.9, -TILE + 0.9]) for (let x = -2.8; x <= 2.81; x += 0.8) {
-      const st = new T.Mesh(new T.BoxGeometry(0.45, 0.02, 1.4), zebra); st.position.set(x, 0.02, z); cross.add(st);
+    for (const rotation of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
+      const walk = new T.Group(); walk.rotation.y = rotation; cross.add(walk);
+      for (let x = -2.8; x <= 2.81; x += 0.8) {
+        const st = new T.Mesh(new T.BoxGeometry(0.45, 0.02, 1.1), zebra);
+        st.position.set(x, 0.02, HALF_CROSS - 1); walk.add(st);
+      }
     }
-    const corner = new T.Mesh(
-      new T.BoxGeometry(3.8, 0.18, 2.2), new T.MeshLambertMaterial({ color: 0x746B6D })
-    );
-    for (const x of [-5.1, 5.1]) for (const z of [-1.1, -TILE + 1.1]) {
+    const corner = new T.Mesh(new T.BoxGeometry(1.8, 0.18, 1.8), new T.MeshLambertMaterial({ color: 0x746B6D }));
+    for (const x of [-4.1, 4.1]) for (const z of [-4.1, 4.1]) {
       const paving = corner.clone(); paving.position.set(x, 0.09, z); cross.add(paving);
     }
-    const intersections = [cross, add(cross.clone())];
+    function intersection() {
+      const group = add(cross.clone());
+      const branches = [-1, 1].map(side => {
+        const road = new T.Group();
+        road.rotation.y = -side * Math.PI / 2;
+        for (let i = 0; i < 4; i++) {
+          const tile = tiles[i + 2].clone();
+          tile.position.z = -HALF_CROSS - i * TILE;
+          road.add(tile);
+        }
+        group.add(road);
+        return road;
+      });
+      return { group, branches };
+    }
+    const upcomingCross = intersection(), previousCross = intersection();
+    function placeIntersection(crossing, z, left, right) {
+      crossing.group.visible = z !== null;
+      if (z === null) return;
+      crossing.group.position.z = z;
+      crossing.branches[0].visible = left;
+      crossing.branches[1].visible = right;
+    }
+
     const stationProps = new Map();
     function propsFor(id) {
       if (!stationProps.has(id)) {
@@ -132,7 +157,7 @@
     const runner = add(A.createRunner({ shadow: true }));
 
     // Exit signs above lanes (green blade; red "Closed"), barricade for closed exits,
-    // grey jersey barrier for lanes with no exit, painted arrow for open exits.
+    // a barrier where the road ends ahead, and painted arrows for open exits.
     const texCache = new Map();
     function signTex(text, arrow, closed) {
       const k = [text, arrow, closed].join('|');
@@ -172,8 +197,8 @@
       const post = new T.Mesh(new T.BoxGeometry(0.06, 4.2, 0.06), new T.MeshLambertMaterial({ color: 0x333333 }));
       post.position.y = 6.1; grp.add(post);
       const barricade = A.createBarricade(); grp.add(barricade);
-      const jersey = new T.Mesh(new T.BoxGeometry(1.4, 0.9, 0.5), new T.MeshLambertMaterial({ color: 0x9aa09c }));
-      jersey.position.y = 0.45; grp.add(jersey);
+      const jersey = new T.Mesh(new T.BoxGeometry(3.5, 0.9, 0.5), new T.MeshLambertMaterial({ color: 0x9aa09c }));
+      jersey.position.set(0, 0.45, -3.8); grp.add(jersey);
       const arrow = new T.Mesh(arrowGeometry, arrowMaterial);
       arrow.rotation.x = -Math.PI / 2; arrow.position.set(0, 0.03, 4); grp.add(arrow);
       return { grp, sign, barricade, jersey, arrow };
@@ -183,52 +208,76 @@
     const gct = add(A.createGrandCentral());
     if (gct.userData.setClock) gct.userData.setClock(11, 58);
 
+    function placeTile(tile, start, end, distance) {
+      tile.visible = true;
+      tile.position.z = distance - start;
+      tile.scale.z = (end - start) / TILE;
+    }
+
     function render(run) {
       const d = run ? run.dist : 0, t = run ? run.elapsed : 0;
       setTime(run && run.clock ? Math.min(1, Math.max(0, 1 - run.timeLeft / run.clock)) : 0);
       const J = run && run.junction, seg = run && run.segment;
       const upcoming = J && !J.isGoal;
       const gates = [];
-      if (upcoming) gates.push(J.gateDist);
       if (seg) gates.push(seg.startDist);
-      const gateTiles = new Set(gates.map(gz => Math.floor(gz / TILE)));
+      if (upcoming) gates.push(J.gateDist);
 
-      // Tiles: world tile k spans [k*TILE, (k+1)*TILE) in run distance.
-      const first = Math.floor((d - 12) / TILE);
+      // Keep full blocks stable and trim just the pieces that meet an intersection.
+      for (const tile of tiles) tile.visible = false;
+      const first = Math.floor((d - 15) / TILE);
       for (let k = first; k < first + nTiles; k++) {
-        const s = mod(k, nTiles), vz = -(k * TILE - d), isCross = gateTiles.has(k);
-        streets[s].position.z = vz; streets[s].visible = !isCross;
-        sidesL[s].position.z = vz; sidesL[s].visible = !isCross;
-        sidesR[s].position.z = vz; sidesR[s].visible = !isCross;
-        lights[s].position.set(k % 2 ? 3.6 : -3.6, 0.18, vz - TILE / 2); lights[s].visible = !isCross;
+        let start = k * TILE;
+        let end = start + TILE;
+        for (const gate of gates) {
+          const left = gate - HALF_CROSS, right = gate + HALF_CROSS;
+          if (start >= right || end <= left) continue;
+          if (start < left) end = left;
+          else start = right;
+        }
+        if (start < end) placeTile(tiles[mod(k, nTiles)], start, end, d);
       }
 
-      const crossings = Array.from(gateTiles);
-      intersections.forEach((intersection, i) => {
-        const k = crossings[i];
-        intersection.visible = k !== undefined;
-        if (intersection.visible) intersection.position.z = -(k * TILE - d);
-      });
+      placeIntersection(upcomingCross, upcoming ? d - J.gateDist : null,
+        upcoming && J.exits.some(e => e.lane === -1), upcoming && J.exits.some(e => e.lane === 1));
+      placeIntersection(previousCross, seg ? d - seg.startDist : null, seg?.entrySide === -1, seg?.entrySide === 1);
       for (const p of stationProps.values()) p.visible = false;
-      const stations = new Map();
-      if (seg) stations.set(Math.floor(seg.startDist / TILE), seg.from);
-      if (upcoming) stations.set(Math.floor(J.gateDist / TILE), J.node);
-      for (const [k, id] of stations) {
-        const p = propsFor(id); p.visible = true; p.position.z = -(k * TILE - d) - 1.1;
+      if (seg && d - seg.startDist < 32) {
+        const p = propsFor(seg.from);
+        const originalYaw = seg.entrySide * Math.PI / 2;
+        p.visible = true; p.rotation.y = originalYaw;
+        p.position.set(Math.sin(originalYaw) * 3.5, 0, d - seg.startDist + Math.cos(originalYaw) * 3.5);
+      }
+      if (upcoming) {
+        const p = propsFor(J.node);
+        p.visible = true; p.rotation.y = 0; p.position.set(0, 0, d - J.gateDist + 3.5);
       }
 
       if (!run) return renderer.render(scene, camera);
 
-      runner.position.set(run.laneX * LANE_W, 0, 0);
+      const turn = run.turn;
+      const progress = turn ? T.MathUtils.smoothstep(t - turn.startedAt, 0, root.LT.CFG.TURN_S) : 1;
+      const remaining = 1 - progress;
+      const yaw = turn ? turn.direction * Math.PI / 2 * remaining : 0;
+      const bend = turn ? turn.direction * Math.sin(Math.PI * progress) : 0;
+      const entryX = -0.85 * bend;
+      // Ease forward into the new street while carrying the old lane through the pivot.
+      const entryZ = turn ? (d - seg.startDist - turn.direction * turn.laneX * LANE_W) * remaining : 0;
+      runner.position.set(run.laneX * LANE_W + entryX, 0, entryZ);
+      runner.rotation.y = yaw;
       runner.userData.animate(t, {
         run: run.status === 'running' && !run.blocked ? 1 : 0,
-        lean: Math.max(-1, Math.min(1, (run.lane - run.laneX) * 2)),
+        lean: Math.max(-1, Math.min(1, (run.lane - run.laneX) * 2 + bend * 0.85)),
         jumpY: run.y, hit: run.knockT > 0,
       });
+      camera.position.set(Math.sin(yaw) * 6.6 + entryX, 3.45, Math.cos(yaw) * 6.6 + entryZ);
+      camera.lookAt(-Math.sin(yaw) * 12 + entryX, 1.45, -Math.cos(yaw) * 12 + entryZ);
+      sky.position.copy(camera.position);
 
       for (const k in used) used[k] = 0;
       for (const o of run.obstacles) {
         const vz = -(o.z - d);
+        if (seg?.entrySide && o.z < seg.startDist) continue;
         if (vz < -FAR || vz > 6 || (o.hit && vz > 1)) continue;
         const m = take(o.type, o.z);
         m.visible = true; m.position.set(o.lane * LANE_W, 0, vz);
@@ -237,24 +286,20 @@
       for (const k in pools) for (let i = used[k]; i < pools[k].length; i++) pools[k][i].visible = false;
 
       const showGate = upcoming && d >= J.signsFrom && run.status === 'running';
-      const open = J ? J.exits.filter(e => e.open) : [];
-      const auto = J && !J.isClosureFork && open.length === 1;
+      const straightOpen = J?.exits.some(e => e.lane === 0 && e.open);
       lanes.forEach((L, i) => {
         const lane = i - 1;
         L.grp.visible = !!showGate;
         if (!showGate) return;
         L.grp.position.set(lane * LANE_W, 0, -(J.gateDist - d));
         const ex = J.exits.find(e => e.lane === lane);
-        const isSignLane = auto ? lane === 0 : !!ex;
-        L.sign.visible = isSignLane;
-        if (isSignLane) {
-          const e = auto ? open[0] : ex;
-          setMap(L.sign.material[4], signTex(g.nodes.get(e.to).label, ARROW[e.lane], !e.open));
-        }
-        L.barricade.visible = !auto && !!ex && !ex.open;
+        L.sign.visible = !!ex;
+        if (ex) setMap(L.sign.material[4], signTex(g.nodes.get(ex.to).label, ARROW[lane], !ex.open));
+        L.barricade.visible = !!ex && !ex.open;
         if (L.barricade.visible && L.barricade.userData.animate) L.barricade.userData.animate(t);
-        L.jersey.visible = !auto && !ex;
-        L.arrow.visible = auto ? lane === 0 : !!(ex && ex.open);
+        L.jersey.visible = lane === 0 && !straightOpen && !ex;
+        L.arrow.visible = !!(ex && ex.open);
+        L.arrow.rotation.z = -lane * Math.PI / 3;
       });
 
       // Goal: Grand Central closes the street; fog opens up as it approaches.

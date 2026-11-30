@@ -71,7 +71,10 @@ button:focus-visible { outline: 2px solid white; outline-offset: 3px; }
 .nudge { animation: nudge .3s ease-out; }
 @keyframes nudge { 30% { transform: translateY(4px); } }
 .banner { position: absolute; top: 91px; left: 50%; transform: translateX(-50%); background: #922e38; color: white; font-size: 13px; font-weight: 800; padding: 6px 13px; border-radius: 20px; white-space: nowrap; }
-.exits { position: absolute; top: 125px; left: 50%; transform: translateX(-50%); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; width: min(96%, 650px); pointer-events: none; }
+.junction-guide { position: absolute; top: 125px; left: 50%; transform: translateX(-50%); width: min(96%, 650px); pointer-events: none; text-align: center; }
+.exits { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
+.turn-hint { display: inline-block; margin: 7px 0 0; padding: 5px 10px; border-radius: 6px; background: #141e2bf0; color: var(--ivory); font-size: 13px; font-weight: 750; }
+.turn-hint.active { background: var(--yellow); color: var(--bg); }
 .exits span { font-size: clamp(12px, 1.6vw, 19px); font-weight: 800; padding: 8px 6px; text-align: center; overflow-wrap: anywhere; border-radius: 7px; }
 .exits .open { background: #141e2bea; border-top: 3px solid var(--yellow); }
 .exits .open.here { background: var(--yellow); color: var(--bg); }
@@ -162,7 +165,8 @@ kbd { display: inline-block; font: 700 10px var(--mono); border: 1px solid #ffff
   .hud { top: 8px; }
   .pause { top: 8px; right: 8px; }
   .banner { top: 65px; }
-  .exits { top: 96px; gap: 4px; }
+  .junction-guide { top: 96px; }
+  .exits { gap: 4px; }
   #ov-start { padding: 17px; }
   .card h1 { font-size: clamp(46px, 10vw, 76px); }
 }

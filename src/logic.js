@@ -116,7 +116,7 @@
     return p && p.length > 1 ? LT.edgeKey(node, p[1]) : null;
   };
 
-  // Route a player would run: auto-follow to the first fork, close its shortest exit, then shortest open route.
+  // Route used for the time budget: follow single exits to the first fork, then find the shortest open route.
   LT.plannedRoute = function (g, start, goal) {
     let cur = start, prev = null, h = LT.initialHeading(g, start, goal);
     const path = [start];
