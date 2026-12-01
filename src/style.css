@@ -125,10 +125,10 @@ kbd { display: inline-block; font: 700 10px var(--mono); border: 1px solid #ffff
 @keyframes dash { to { stroke-dashoffset: -18; } }
 .mm-closed { opacity: .2; }
 .mm-x path { stroke: var(--red); stroke-width: 8; stroke-linecap: round; }
-.mm-label { fill: var(--ivory); font: 700 22px var(--ui); paint-order: stroke; stroke: #0B2025; stroke-width: 5px; }
-.mm-label.mm-current { fill: #fff; font-size: 25px; }
+.mm-label { fill: var(--ivory); font: 700 26px var(--ui); paint-order: stroke; stroke: #0B2025; stroke-width: 6px; }
+.mm-label.mm-current { fill: #fff; font-size: 30px; }
 .mm-label.mm-exit-label { fill: var(--yellow); }
-.mm-goal-tag { fill: var(--yellow); font: 800 17px var(--ui); letter-spacing: .12em; paint-order: stroke; stroke: #0B2025; stroke-width: 4px; }
+.mm-goal-tag { fill: var(--yellow); font: 800 20px var(--ui); letter-spacing: .12em; paint-order: stroke; stroke: #0B2025; stroke-width: 5px; }
 .mm-arrow { fill: #fff; stroke: #0B2025; stroke-width: 2; }
 .mm-ring { fill: none; stroke: #fff; stroke-width: 3; transform-box: fill-box; transform-origin: center; animation: ring 1.2s ease-out infinite; }
 @keyframes ring { 0% { transform: scale(.7); opacity: 1; } 100% { transform: scale(1.8); opacity: 0; } }
