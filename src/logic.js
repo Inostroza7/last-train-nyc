@@ -9,6 +9,9 @@
     TURN_WINDOW_S: 1.15, TURN_S: 0.55,
     KNOCK_S: 0.4, KNOCK_SPEED: 0.35,
     SPEED_RAMP: 0.025, SPEED_MAX: 1.7, // run gets faster: +2.5 % per second, capped at 1.7x
+    // Short blocks: obstacles start after the turn (0.55 s) plus 0.7 s to react, and are passed
+    // before the 1.15 s turn window opens. 2.65 s in all, so the shortest edge (92 px) fits at top speed.
+    SHORT_AFTER_S: 1.25, SHORT_BEFORE_S: 1.4,
   };
 
   const OBSTACLES = {
@@ -296,9 +299,11 @@
 
   // Rows between gate-clear and approach zone; spacing 1.1–1.8 s; never 3 cars in one row.
   // ponytail: no free-lane adjacency rule — 1.1 s spacing allows two lane changes, so any free lane is reachable.
+  // Blocks too short for both clear zones keep only the turns clear (signs stay up while dodging).
   LT.spawnObstacles = function (run, fromDist, toDist) {
     const C = LT.CFG, sp = run.speed, rnd = run.rng;
-    const a = fromDist + C.GATE_CLEAR_S * sp, b = toDist - C.APPROACH_S * sp;
+    let a = fromDist + C.GATE_CLEAR_S * sp, b = toDist - C.APPROACH_S * sp;
+    if (a > b) { a = fromDist + C.SHORT_AFTER_S * sp; b = toDist - C.SHORT_BEFORE_S * sp; }
     const pick = arr => arr[Math.floor(rnd() * arr.length)];
     for (let z = a; z <= b; z += (1.1 + 0.7 * rnd()) * sp) {
       const lanes = [-1, 0, 1].sort(() => rnd() - 0.5);

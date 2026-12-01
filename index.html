@@ -1927,6 +1927,9 @@ kbd { display: inline-block; font: 700 10px var(--mono); border: 1px solid #ffff
     TURN_WINDOW_S: 1.15, TURN_S: 0.55,
     KNOCK_S: 0.4, KNOCK_SPEED: 0.35,
     SPEED_RAMP: 0.025, SPEED_MAX: 1.7, // run gets faster: +2.5 % per second, capped at 1.7x
+    // Short blocks: obstacles start after the turn (0.55 s) plus 0.7 s to react, and are passed
+    // before the 1.15 s turn window opens. 2.65 s in all, so the shortest edge (92 px) fits at top speed.
+    SHORT_AFTER_S: 1.25, SHORT_BEFORE_S: 1.4,
   };
 
   const OBSTACLES = {
@@ -2214,9 +2217,11 @@ kbd { display: inline-block; font: 700 10px var(--mono); border: 1px solid #ffff
 
   // Rows between gate-clear and approach zone; spacing 1.1–1.8 s; never 3 cars in one row.
   // ponytail: no free-lane adjacency rule — 1.1 s spacing allows two lane changes, so any free lane is reachable.
+  // Blocks too short for both clear zones keep only the turns clear (signs stay up while dodging).
   LT.spawnObstacles = function (run, fromDist, toDist) {
     const C = LT.CFG, sp = run.speed, rnd = run.rng;
-    const a = fromDist + C.GATE_CLEAR_S * sp, b = toDist - C.APPROACH_S * sp;
+    let a = fromDist + C.GATE_CLEAR_S * sp, b = toDist - C.APPROACH_S * sp;
+    if (a > b) { a = fromDist + C.SHORT_AFTER_S * sp; b = toDist - C.SHORT_BEFORE_S * sp; }
     const pick = arr => arr[Math.floor(rnd() * arr.length)];
     for (let z = a; z <= b; z += (1.1 + 0.7 * rnd()) * sp) {
       const lanes = [-1, 0, 1].sort(() => rnd() - 0.5);
@@ -3079,8 +3084,11 @@ kbd { display: inline-block; font: 700 10px var(--mono); border: 1px solid #ffff
       for (const o of run.obstacles) { if (!rows.has(o.z)) rows.set(o.z, []); rows.get(o.z).push(o); }
       for (const seg of passes) for (const o of run.obstacles) {
         const end = seg.startDist + seg.len, sp = seg.sp; // windows use the speed when the segment spawned
-        ok(!(o.z >= seg.startDist && o.z < seg.startDist + C.GATE_CLEAR_S * sp), 'after gate seed ' + seed);
-        ok(!(o.z > end - C.APPROACH_S * sp && o.z <= end), 'approach zone seed ' + seed + ' start ' + s);
+        // Blocks too short for both clear zones use the short ones instead.
+        const short = seg.len < (C.GATE_CLEAR_S + C.APPROACH_S) * sp;
+        const after = short ? C.SHORT_AFTER_S : C.GATE_CLEAR_S, before = short ? C.SHORT_BEFORE_S : C.APPROACH_S;
+        ok(!(o.z >= seg.startDist && o.z < seg.startDist + after * sp), 'after gate seed ' + seed);
+        ok(!(o.z > end - before * sp && o.z <= end), 'approach zone seed ' + seed + ' start ' + s);
       }
       for (const [, r] of rows) ok(r.filter(o => o.type !== 'bag').length < 3, 'three vehicles');
       const zs = [...rows.keys()].sort((a, b) => a - b);
@@ -3093,6 +3101,22 @@ kbd { display: inline-block; font: 700 10px var(--mono); border: 1px solid #ffff
       const run = LT.createRun(g, { start: s, rng: LT.mulberry32(seed) });
       for (let t = 0; t < 90 && run.status === 'running'; t += DT) LT.step(run, DT, dodger(LT, run));
       eq(run.status, 'won', 'seed ' + seed + ' start ' + s + ' hits ' + run.hits);
+    }
+  });
+
+  T('network: short blocks get obstacles, clear of each turn', (LT, json, net) => {
+    const g = LT.buildGraph(net);
+    for (let seed = 1; seed <= 10; seed++) for (const s of LT.eligibleStarts(g, '3')) {
+      const run = LT.createRun(g, { start: s, rng: LT.mulberry32(seed) }), blocks = [], at = ' seed ' + seed + ' start ' + s;
+      for (let t = 0; t < 90 && run.status === 'running'; t += DT) {
+        const turning = !!run.turn;
+        for (const e of LT.step(run, DT, dodger(LT, run))) if (e.type === 'pass') blocks.push(run.segment);
+        // Inside the turn window left/right pick the turn, so nothing may still need dodging there.
+        if (LT.canTurn(run)) ok(!run.obstacles.some(o => !o.passed && o.z <= run.junction.gateDist), 'obstacle in the turn window' + at);
+        if (turning && !run.turn) ok(!run.obstacles.some(o => !o.passed && o.z - run.dist < 0.6 * run.speed), 'under 0.6 s to react after a turn' + at);
+      }
+      eq(run.status, 'won', at);
+      for (const b of blocks) ok(run.obstacles.some(o => o.z > b.startDist && o.z <= b.startDist + b.len), 'empty block ' + b.from + '-' + b.to + at);
     }
   });
 

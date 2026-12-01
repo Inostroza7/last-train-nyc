@@ -271,8 +271,11 @@
       for (const o of run.obstacles) { if (!rows.has(o.z)) rows.set(o.z, []); rows.get(o.z).push(o); }
       for (const seg of passes) for (const o of run.obstacles) {
         const end = seg.startDist + seg.len, sp = seg.sp; // windows use the speed when the segment spawned
-        ok(!(o.z >= seg.startDist && o.z < seg.startDist + C.GATE_CLEAR_S * sp), 'after gate seed ' + seed);
-        ok(!(o.z > end - C.APPROACH_S * sp && o.z <= end), 'approach zone seed ' + seed + ' start ' + s);
+        // Blocks too short for both clear zones use the short ones instead.
+        const short = seg.len < (C.GATE_CLEAR_S + C.APPROACH_S) * sp;
+        const after = short ? C.SHORT_AFTER_S : C.GATE_CLEAR_S, before = short ? C.SHORT_BEFORE_S : C.APPROACH_S;
+        ok(!(o.z >= seg.startDist && o.z < seg.startDist + after * sp), 'after gate seed ' + seed);
+        ok(!(o.z > end - before * sp && o.z <= end), 'approach zone seed ' + seed + ' start ' + s);
       }
       for (const [, r] of rows) ok(r.filter(o => o.type !== 'bag').length < 3, 'three vehicles');
       const zs = [...rows.keys()].sort((a, b) => a - b);
@@ -285,6 +288,22 @@
       const run = LT.createRun(g, { start: s, rng: LT.mulberry32(seed) });
       for (let t = 0; t < 90 && run.status === 'running'; t += DT) LT.step(run, DT, dodger(LT, run));
       eq(run.status, 'won', 'seed ' + seed + ' start ' + s + ' hits ' + run.hits);
+    }
+  });
+
+  T('network: short blocks get obstacles, clear of each turn', (LT, json, net) => {
+    const g = LT.buildGraph(net);
+    for (let seed = 1; seed <= 10; seed++) for (const s of LT.eligibleStarts(g, '3')) {
+      const run = LT.createRun(g, { start: s, rng: LT.mulberry32(seed) }), blocks = [], at = ' seed ' + seed + ' start ' + s;
+      for (let t = 0; t < 90 && run.status === 'running'; t += DT) {
+        const turning = !!run.turn;
+        for (const e of LT.step(run, DT, dodger(LT, run))) if (e.type === 'pass') blocks.push(run.segment);
+        // Inside the turn window left/right pick the turn, so nothing may still need dodging there.
+        if (LT.canTurn(run)) ok(!run.obstacles.some(o => !o.passed && o.z <= run.junction.gateDist), 'obstacle in the turn window' + at);
+        if (turning && !run.turn) ok(!run.obstacles.some(o => !o.passed && o.z - run.dist < 0.6 * run.speed), 'under 0.6 s to react after a turn' + at);
+      }
+      eq(run.status, 'won', at);
+      for (const b of blocks) ok(run.obstacles.some(o => o.z > b.startDist && o.z <= b.startDist + b.len), 'empty block ' + b.from + '-' + b.to + at);
     }
   });
 
