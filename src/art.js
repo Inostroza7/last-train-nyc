@@ -306,6 +306,7 @@
     function animate(t, s) {
       s = s || {};
       var run = s.run == null ? 1 : s.run, lean = s.lean || 0, jy = s.jumpY || 0, hit = !!s.hit;
+      var sl = Math.max(0, Math.min(1, s.slide || 0));
       var ph = t * 11.5;
       var sL = Math.sin(ph), sR = Math.sin(ph + Math.PI);
       // legs (positive x-rotation swings the foot forward, i.e. towards -Z)
@@ -339,6 +340,18 @@
         armL.sh.rotation.z = -0.12 - 0.5 * k; armR.sh.rotation.z = 0.12 + 0.5 * k;
         body.position.y = HIP;
       }
+      // slide: hips drop and the body tips back, so the legs shoot forward and the head stays low
+      if (sl > 0) {
+        body.position.y = HIP + (0.4 - HIP) * sl;
+        body.rotation.x = 1.15 * sl;
+        torso.rotation.y = 0;
+        legL.hp.rotation.x = legR.hp.rotation.x = 0.2 * sl;
+        legL.kn.rotation.x = legR.kn.rotation.x = -0.15 * sl;
+        legL.ft.rotation.x = legR.ft.rotation.x = 0;
+        // arms stay along the tipped-back body (pointing at the feet), spread a little for balance
+        armL.sh.rotation.x = armR.sh.rotation.x = 0.2 * sl;
+        armL.sh.rotation.z = -0.12 - 0.45 * sl; armR.sh.rotation.z = 0.12 + 0.45 * sl;
+      }
       if (shadow) { var sc = 1 - Math.min(0.5, jy * 0.5); shadow.scale.set(sc, sc, 1); }
       // hit: knocked back, arms flail, red flash
       if (hit) {
@@ -349,7 +362,7 @@
         head.rotation.x = 0.3;
         for (var i = 0; i < mats.length; i++) mats[i].emissive.copy(flash).multiplyScalar(0.65 * f);
       } else {
-        head.rotation.x = 0;
+        head.rotation.x = -0.9 * sl; // keep looking ahead while tipped back in a slide
         for (var j = 0; j < mats.length; j++) mats[j].emissive.copy(black);
       }
     }
@@ -1453,6 +1466,75 @@
     return root;
   }
 
+  var hazardTex = null;
+  /**
+   * Scaffolding across one lane: a plywood hoarding on steel posts with a gap under it.
+   * The hazard beam's bottom edge (y = 1.1) is the gap, so only a slide gets through.
+   * ~1.6 w x 3.0 h x 0.6 d, front towards +Z.
+   */
+  function createScaffold() {
+    var root = new T.Group(); root.name = 'scaffold';
+    if (!hazardTex) hazardTex = canvasTexture(function (ctx, w, h) {
+      ctx.fillStyle = hex(palette.yellow); ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = hex(palette.ink);
+      for (var x = -h; x < w + h; x += 48) { ctx.beginPath(); ctx.moveTo(x, h); ctx.lineTo(x + 24, h); ctx.lineTo(x + 24 + h, 0); ctx.lineTo(x + h, 0); ctx.closePath(); ctx.fill(); }
+    }, 256, 32);
+    var steel = toonMaterial(palette.steelDark), ply = toonMaterial(0x3E6B4A), deck = toonMaterial(0x2C5238);
+    var beam = new T.MeshToonMaterial({ map: hazardTex, gradientMap: getGradientMap() });
+    [-0.72, 0.72].forEach(function (x) {
+      box(0.09, 3.0, 0.09, steel, x, 1.5, 0.22, root);
+      box(0.09, 3.0, 0.09, steel, x, 1.5, -0.22, root);
+      box(0.24, 0.05, 0.62, steel, x, 0.025, 0, root).userData.noOutline = true; // foot plate
+    });
+    box(1.56, 0.28, 0.12, beam, 0, 1.24, 0.26, root);   // hazard beam, bottom edge at 1.1
+    box(1.5, 1.5, 0.08, ply, 0, 2.13, 0.2, root);       // hoarding above it
+    box(1.66, 0.12, 0.66, deck, 0, 2.94, 0, root);      // roof deck
+    var sign = new T.Mesh(cachedGeo('scaffoldSign', function () { return new T.PlaneGeometry(1.05, 0.3); }),
+      new T.MeshBasicMaterial({ map: textTexture('WATCH YOUR HEAD', hex(palette.ivory), hex(palette.ink), 384, 96) }));
+    sign.position.set(0, 1.92, 0.25); sign.userData.noOutline = true; root.add(sign);
+    addOutline(root, 0.015);
+    root.userData.size = { w: 1.66, h: 3.0, d: 0.66 };
+    return root;
+  }
+
+  var tokenFaceTex = {}, tokenGlowTex = null;
+  /**
+   * Clock token: a gold disc with a clock face and "+N" on both sides, plus a soft glow.
+   * Origin at its centre. userData.animate(t) spins and bobs it.
+   */
+  function createTimeToken(seconds) {
+    var label = '+' + (seconds || 2);
+    var root = new T.Group(); root.name = 'timeToken';
+    if (!tokenFaceTex[label]) tokenFaceTex[label] = canvasTexture(function (ctx, w, h) {
+      var c = w / 2;
+      ctx.fillStyle = '#FFF4CF'; ctx.beginPath(); ctx.arc(c, c, c - 2, 0, 7); ctx.fill();
+      ctx.strokeStyle = '#16302E'; ctx.lineWidth = 7; ctx.beginPath(); ctx.arc(c, c, c * 0.84, 0, 7); ctx.stroke();
+      ctx.lineCap = 'round'; ctx.lineWidth = 9;
+      ctx.beginPath(); ctx.moveTo(c, c * 0.95); ctx.lineTo(c, c * 0.4); ctx.stroke();
+      ctx.lineWidth = 7; ctx.beginPath(); ctx.moveTo(c, c * 0.95); ctx.lineTo(c * 1.35, c * 0.95); ctx.stroke();
+      ctx.fillStyle = hex(palette.orange); ctx.font = 'bold ' + Math.round(w * 0.26) + 'px ' + FONT;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(label, c, c * 1.42);
+    }, 128, 128);
+    if (!tokenGlowTex) tokenGlowTex = canvasTexture(function (ctx, w, h) {
+      var g = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
+      g.addColorStop(0, 'rgba(255,211,79,0.55)'); g.addColorStop(1, 'rgba(255,211,79,0)');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+    }, 64, 64);
+    var glow = new T.Mesh(cachedGeo('tokenGlow', function () { return new T.PlaneGeometry(1.3, 1.3); }),
+      new T.MeshBasicMaterial({ map: tokenGlowTex, transparent: true, depthWrite: false, blending: T.AdditiveBlending }));
+    glow.userData.noOutline = true; root.add(glow);
+    var spin = new T.Group(); root.add(spin);
+    var rim = cyl(0.34, 0.34, 0.1, 20, toonMaterial(palette.yellow), 0, 0, 0, spin); rim.rotation.x = Math.PI / 2;
+    var faceMat = new T.MeshBasicMaterial({ map: tokenFaceTex[label] });
+    [1, -1].forEach(function (side) {
+      var f = new T.Mesh(cachedGeo('tokenFace', function () { return new T.CircleGeometry(0.29, 24); }), faceMat);
+      f.position.z = side * 0.052; if (side < 0) f.rotation.y = Math.PI; f.userData.noOutline = true; spin.add(f);
+    });
+    addOutline(spin, 0.012);
+    root.userData.animate = function (t) { spin.rotation.y = Math.sin(t * 2.2) * 0.9; spin.position.y = Math.sin(t * 4) * 0.06; };
+    return root;
+  }
+
   global.LTArt = {
     version: '1.0.0',
     palette: palette,
@@ -1475,6 +1557,8 @@
     createStreetSign: createStreetSign,
     createSubwayEntrance: createSubwayEntrance,
     createBarricade: createBarricade,
+    createScaffold: createScaffold,
+    createTimeToken: createTimeToken,
     createBuilding: createBuilding,
     createSkylineRow: createSkylineRow,
     createGrandCentral: createGrandCentral

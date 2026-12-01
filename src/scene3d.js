@@ -197,7 +197,9 @@
       car: [() => A.createCar('taxi'), () => A.createCar('sedan')],
       foodTruck: [() => A.createCar('foodTruck')],
       iceCreamTruck: [() => A.createCar('iceCreamTruck')],
+      scaffold: [() => A.createScaffold()],
     };
+    const tokenPool = []; // clock tokens (+seconds)
     function take(type, z) {
       const v = Math.floor(Math.abs(z * 7.31)) % VARIANT[type].length, key = type + v;
       pools[key] = pools[key] || []; used[key] = used[key] || 0;
@@ -324,6 +326,8 @@
         run: run.status === 'running' && !run.blocked ? 1 : 0,
         lean: Math.max(-1, Math.min(1, (run.lane - run.laneX) * 2 + bend * 0.85)),
         jumpY: run.y, hit: run.knockT > 0,
+        // ease into and out of the slide pose
+        slide: run.slideT > 0 ? Math.min(1, (root.LT.CFG.SLIDE_S - run.slideT) / 0.08, run.slideT / 0.12) : 0,
       });
       camera.position.set(Math.sin(yaw) * 6.6 + entryX, 3.45, Math.cos(yaw) * 6.6 + followZ);
       camera.lookAt(-Math.sin(yaw) * 12 + entryX, 1.45, -Math.cos(yaw) * 12 + followZ);
@@ -339,6 +343,17 @@
         if (m.userData.animate) m.userData.animate(t);
       }
       for (const k in pools) for (let i = used[k]; i < pools[k].length; i++) pools[k][i].visible = false;
+
+      let tokensUsed = 0;
+      for (const k of run.tokens) {
+        const vz = -(k.z - d);
+        if (k.taken || (seg?.entrySide && k.z < seg.startDist) || vz < -FAR || vz > 6) continue;
+        const m = tokenPool[tokensUsed] || (tokenPool[tokensUsed] = add(A.createTimeToken(root.LT.CFG.TOKEN_S)));
+        tokensUsed++;
+        m.visible = true; m.position.set(k.lane * LANE_W, k.air ? 2.05 : 0.7, vz);
+        m.userData.animate(t + k.z);
+      }
+      for (let i = tokensUsed; i < tokenPool.length; i++) tokenPool[i].visible = false;
 
       const showGate = root.LT.signsUp(run);
       lanes.forEach((L, i) => {

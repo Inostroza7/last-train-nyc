@@ -71,6 +71,18 @@ button:focus-visible { outline: 2px solid white; outline-offset: 3px; }
 }
 .timer span { display: block; color: var(--muted); font: 700 9px/1 var(--mono); letter-spacing: .12em; }
 .clock { font: 850 40px/1 var(--ui); font-variant-numeric: tabular-nums; }
+.timer { position: relative; }
+.bonus {
+  position: absolute; left: 100%; top: 50%; margin-left: 10px; opacity: 0; pointer-events: none;
+  color: var(--yellow); font: 850 26px/1 var(--ui); white-space: nowrap; text-shadow: 0 2px 10px #000a;
+}
+.bonus.pop { animation: bonus .9s ease-out; }
+@keyframes bonus {
+  0% { opacity: 0; transform: translateY(-30%) scale(.7); }
+  15% { opacity: 1; transform: translateY(-50%) scale(1.15); }
+  70% { opacity: 1; transform: translateY(-70%) scale(1); }
+  100% { opacity: 0; transform: translateY(-130%); }
+}
 .clock.low { color: var(--red); }
 .timer:has(.low) { border-bottom-color: var(--red); }
 .pause { position: absolute; top: 16px; right: 16px; width: 44px; height: 44px; background: #111824ef; color: var(--ivory); border: 1px solid var(--line); font-size: 22px; }
@@ -120,6 +132,9 @@ button:focus-visible { outline: 2px solid white; outline-offset: 3px; }
 .card .touch-help { display: none; margin: 8px 0 0; color: var(--muted); font-size: 11px; }
 kbd { display: inline-block; font: 700 10px var(--mono); border: 1px solid #ffffff48; padding: 2px 5px; border-radius: 4px; color: var(--ivory); }
 .card .route { font-weight: 760; color: var(--yellow); }
+.card .score { font-size: 17px; font-weight: 800; }
+.card .score.new-best { color: var(--yellow); }
+.card .best { color: var(--yellow); font-size: 13px; font-weight: 750; }
 #ov-end:not(.won) .card { border-top: 3px solid var(--red); }
 #ov-end.won .card { border-top: 3px solid var(--yellow); }
 .primary { display: inline-flex; align-items: center; justify-content: space-between; gap: 20px; min-height: 46px; padding: 10px 17px; background: var(--yellow); color: var(--bg); }
@@ -165,7 +180,8 @@ kbd { display: inline-block; font: 700 10px var(--mono); border: 1px solid #ffff
   .route-details > div + div { padding-top: 8px; }
   .seg, .route-details strong { font-size: 13px; }
   .credit { grid-column: 1 / -1; margin: 0; font-size: 9px; line-height: 1.2; }
-  .controls { display: grid; grid-template-columns: 1fr 1.35fr 1fr; gap: 6px; padding: 4px 10px max(7px, env(safe-area-inset-bottom)); background: var(--panel); }
+  .controls { display: grid; grid-template-columns: 1fr 1fr 1.25fr 1fr; gap: 6px; padding: 4px 10px max(7px, env(safe-area-inset-bottom)); background: var(--panel); }
+  .controls button[data-act="duck"] { font-size: 16px; }
   .controls button { height: 44px; background: #2b3548; color: var(--ivory); font-size: 22px; touch-action: manipulation; }
   .controls button[data-act="jump"] { background: var(--yellow); color: var(--bg); font-size: 16px; }
   .timer { min-width: 108px; padding: 6px 9px; }
@@ -192,6 +208,8 @@ kbd { display: inline-block; font: 700 10px var(--mono); border: 1px solid #ffff
 }
 @media (prefers-reduced-motion: reduce) {
   .nudge, .mm-ring, .mm-exit { animation: none; }
+  .bonus.pop { animation: bonus-fade .9s linear; }
+  @keyframes bonus-fade { 0%, 70% { opacity: 1; transform: translateY(-50%); } 100% { opacity: 0; transform: translateY(-50%); } }
 }
 
 </style>
@@ -739,6 +757,7 @@ kbd { display: inline-block; font: 700 10px var(--mono); border: 1px solid #ffff
     function animate(t, s) {
       s = s || {};
       var run = s.run == null ? 1 : s.run, lean = s.lean || 0, jy = s.jumpY || 0, hit = !!s.hit;
+      var sl = Math.max(0, Math.min(1, s.slide || 0));
       var ph = t * 11.5;
       var sL = Math.sin(ph), sR = Math.sin(ph + Math.PI);
       // legs (positive x-rotation swings the foot forward, i.e. towards -Z)
@@ -772,6 +791,18 @@ kbd { display: inline-block; font: 700 10px var(--mono); border: 1px solid #ffff
         armL.sh.rotation.z = -0.12 - 0.5 * k; armR.sh.rotation.z = 0.12 + 0.5 * k;
         body.position.y = HIP;
       }
+      // slide: hips drop and the body tips back, so the legs shoot forward and the head stays low
+      if (sl > 0) {
+        body.position.y = HIP + (0.4 - HIP) * sl;
+        body.rotation.x = 1.15 * sl;
+        torso.rotation.y = 0;
+        legL.hp.rotation.x = legR.hp.rotation.x = 0.2 * sl;
+        legL.kn.rotation.x = legR.kn.rotation.x = -0.15 * sl;
+        legL.ft.rotation.x = legR.ft.rotation.x = 0;
+        // arms stay along the tipped-back body (pointing at the feet), spread a little for balance
+        armL.sh.rotation.x = armR.sh.rotation.x = 0.2 * sl;
+        armL.sh.rotation.z = -0.12 - 0.45 * sl; armR.sh.rotation.z = 0.12 + 0.45 * sl;
+      }
       if (shadow) { var sc = 1 - Math.min(0.5, jy * 0.5); shadow.scale.set(sc, sc, 1); }
       // hit: knocked back, arms flail, red flash
       if (hit) {
@@ -782,7 +813,7 @@ kbd { display: inline-block; font: 700 10px var(--mono); border: 1px solid #ffff
         head.rotation.x = 0.3;
         for (var i = 0; i < mats.length; i++) mats[i].emissive.copy(flash).multiplyScalar(0.65 * f);
       } else {
-        head.rotation.x = 0;
+        head.rotation.x = -0.9 * sl; // keep looking ahead while tipped back in a slide
         for (var j = 0; j < mats.length; j++) mats[j].emissive.copy(black);
       }
     }
@@ -1886,6 +1917,75 @@ kbd { display: inline-block; font: 700 10px var(--mono); border: 1px solid #ffff
     return root;
   }
 
+  var hazardTex = null;
+  /**
+   * Scaffolding across one lane: a plywood hoarding on steel posts with a gap under it.
+   * The hazard beam's bottom edge (y = 1.1) is the gap, so only a slide gets through.
+   * ~1.6 w x 3.0 h x 0.6 d, front towards +Z.
+   */
+  function createScaffold() {
+    var root = new T.Group(); root.name = 'scaffold';
+    if (!hazardTex) hazardTex = canvasTexture(function (ctx, w, h) {
+      ctx.fillStyle = hex(palette.yellow); ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = hex(palette.ink);
+      for (var x = -h; x < w + h; x += 48) { ctx.beginPath(); ctx.moveTo(x, h); ctx.lineTo(x + 24, h); ctx.lineTo(x + 24 + h, 0); ctx.lineTo(x + h, 0); ctx.closePath(); ctx.fill(); }
+    }, 256, 32);
+    var steel = toonMaterial(palette.steelDark), ply = toonMaterial(0x3E6B4A), deck = toonMaterial(0x2C5238);
+    var beam = new T.MeshToonMaterial({ map: hazardTex, gradientMap: getGradientMap() });
+    [-0.72, 0.72].forEach(function (x) {
+      box(0.09, 3.0, 0.09, steel, x, 1.5, 0.22, root);
+      box(0.09, 3.0, 0.09, steel, x, 1.5, -0.22, root);
+      box(0.24, 0.05, 0.62, steel, x, 0.025, 0, root).userData.noOutline = true; // foot plate
+    });
+    box(1.56, 0.28, 0.12, beam, 0, 1.24, 0.26, root);   // hazard beam, bottom edge at 1.1
+    box(1.5, 1.5, 0.08, ply, 0, 2.13, 0.2, root);       // hoarding above it
+    box(1.66, 0.12, 0.66, deck, 0, 2.94, 0, root);      // roof deck
+    var sign = new T.Mesh(cachedGeo('scaffoldSign', function () { return new T.PlaneGeometry(1.05, 0.3); }),
+      new T.MeshBasicMaterial({ map: textTexture('WATCH YOUR HEAD', hex(palette.ivory), hex(palette.ink), 384, 96) }));
+    sign.position.set(0, 1.92, 0.25); sign.userData.noOutline = true; root.add(sign);
+    addOutline(root, 0.015);
+    root.userData.size = { w: 1.66, h: 3.0, d: 0.66 };
+    return root;
+  }
+
+  var tokenFaceTex = {}, tokenGlowTex = null;
+  /**
+   * Clock token: a gold disc with a clock face and "+N" on both sides, plus a soft glow.
+   * Origin at its centre. userData.animate(t) spins and bobs it.
+   */
+  function createTimeToken(seconds) {
+    var label = '+' + (seconds || 2);
+    var root = new T.Group(); root.name = 'timeToken';
+    if (!tokenFaceTex[label]) tokenFaceTex[label] = canvasTexture(function (ctx, w, h) {
+      var c = w / 2;
+      ctx.fillStyle = '#FFF4CF'; ctx.beginPath(); ctx.arc(c, c, c - 2, 0, 7); ctx.fill();
+      ctx.strokeStyle = '#16302E'; ctx.lineWidth = 7; ctx.beginPath(); ctx.arc(c, c, c * 0.84, 0, 7); ctx.stroke();
+      ctx.lineCap = 'round'; ctx.lineWidth = 9;
+      ctx.beginPath(); ctx.moveTo(c, c * 0.95); ctx.lineTo(c, c * 0.4); ctx.stroke();
+      ctx.lineWidth = 7; ctx.beginPath(); ctx.moveTo(c, c * 0.95); ctx.lineTo(c * 1.35, c * 0.95); ctx.stroke();
+      ctx.fillStyle = hex(palette.orange); ctx.font = 'bold ' + Math.round(w * 0.26) + 'px ' + FONT;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(label, c, c * 1.42);
+    }, 128, 128);
+    if (!tokenGlowTex) tokenGlowTex = canvasTexture(function (ctx, w, h) {
+      var g = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
+      g.addColorStop(0, 'rgba(255,211,79,0.55)'); g.addColorStop(1, 'rgba(255,211,79,0)');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+    }, 64, 64);
+    var glow = new T.Mesh(cachedGeo('tokenGlow', function () { return new T.PlaneGeometry(1.3, 1.3); }),
+      new T.MeshBasicMaterial({ map: tokenGlowTex, transparent: true, depthWrite: false, blending: T.AdditiveBlending }));
+    glow.userData.noOutline = true; root.add(glow);
+    var spin = new T.Group(); root.add(spin);
+    var rim = cyl(0.34, 0.34, 0.1, 20, toonMaterial(palette.yellow), 0, 0, 0, spin); rim.rotation.x = Math.PI / 2;
+    var faceMat = new T.MeshBasicMaterial({ map: tokenFaceTex[label] });
+    [1, -1].forEach(function (side) {
+      var f = new T.Mesh(cachedGeo('tokenFace', function () { return new T.CircleGeometry(0.29, 24); }), faceMat);
+      f.position.z = side * 0.052; if (side < 0) f.rotation.y = Math.PI; f.userData.noOutline = true; spin.add(f);
+    });
+    addOutline(spin, 0.012);
+    root.userData.animate = function (t) { spin.rotation.y = Math.sin(t * 2.2) * 0.9; spin.position.y = Math.sin(t * 4) * 0.06; };
+    return root;
+  }
+
   global.LTArt = {
     version: '1.0.0',
     palette: palette,
@@ -1908,6 +2008,8 @@ kbd { display: inline-block; font: 700 10px var(--mono); border: 1px solid #ffff
     createStreetSign: createStreetSign,
     createSubwayEntrance: createSubwayEntrance,
     createBarricade: createBarricade,
+    createScaffold: createScaffold,
+    createTimeToken: createTimeToken,
     createBuilding: createBuilding,
     createSkylineRow: createSkylineRow,
     createGrandCentral: createGrandCentral
@@ -1922,8 +2024,10 @@ kbd { display: inline-block; font: 700 10px var(--mono); border: 1px solid #ffff
   const LT = {};
   LT.GOAL = '3';
   LT.CFG = {
-    PX_PER_S: 20, RUNIN_S: 8, SLACK_S: 8, APPROACH_S: 3.5, GATE_CLEAR_S: 1.5,
+    PX_PER_S: 20, RUNIN_S: 10, SLACK_S: 8, APPROACH_S: 3.5, GATE_CLEAR_S: 1.5,
     U_PER_PX: 0.5, LANE_TWEEN: 18, JUMP_S: 0.6, JUMP_H: 2.15, BAG_H: 0.8,
+    RUNNER_H: 1.6, SLIDE_S: 0.7, SLIDE_H: 0.8, // a slide halves the runner's height for 0.7 s
+    TOKEN_S: 2, // a clock token adds this much time
     TURN_WINDOW_S: 1.15, TURN_S: 0.55,
     KNOCK_S: 0.4, KNOCK_SPEED: 0.35,
     // Run gets faster: +2.5 % per second, capped at 1.52x, where the shortest street (92 px)
@@ -1934,14 +2038,16 @@ kbd { display: inline-block; font: 700 10px var(--mono); border: 1px solid #ffff
     SHORT_AFTER_S: 1.25, SHORT_BEFORE_S: 1.4,
   };
 
-  // Each obstacle is one or more boxes along the run (longest first): half its depth and the
-  // height a jump must clear while over it.
+  // Each obstacle is one or more boxes along the run (longest first): half its depth, and the
+  // height band it fills, from `floor` (default 0) up to `clearance`.
   const OBSTACLES = {
     bag: [{ halfDepth: 0.6, clearance: LT.CFG.BAG_H }],
     // Cars follow their art: bonnet and boot ~0.9 high end to end, cabin and taxi sign 1.55 in the middle.
     car: [{ halfDepth: 1.1, clearance: 0.9 }, { halfDepth: 0.55, clearance: 1.55 }],
     foodTruck: [{ halfDepth: 1.25, clearance: Infinity }],
     iceCreamTruck: [{ halfDepth: 1.25, clearance: Infinity }],
+    // Scaffolding: a hoarding across the lane with a gap under it; only a slide gets through.
+    scaffold: [{ halfDepth: 0.3, floor: 1.1, clearance: Infinity }],
   };
 
   const VEC = { N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0] };
@@ -2078,6 +2184,12 @@ kbd { display: inline-block; font: 700 10px var(--mono); border: 1px solid #ffff
     return t1 + (units - d1) / (v0 * M);
   };
 
+  // Distance covered by run time t from a standing start: the inverse of travelTime.
+  LT.rampDist = function (t) {
+    const C = LT.CFG, v0 = C.PX_PER_S * C.U_PER_PX, R = C.SPEED_RAMP, M = C.SPEED_MAX, t1 = (M - 1) / R;
+    return t <= t1 ? v0 * (t + R * t * t / 2) : v0 * (t1 + R * t1 * t1 / 2) + v0 * M * (t - t1);
+  };
+
   LT.clockFor = function (g, start, goal) {
     const C = LT.CFG, r = LT.plannedRoute(g, start, goal), v0 = C.PX_PER_S * C.U_PER_PX;
     return Math.round(LT.travelTime(C.RUNIN_S * v0 + LT.routePx(g, r.path) * C.U_PER_PX) + C.SLACK_S);
@@ -2104,14 +2216,21 @@ kbd { display: inline-block; font: 700 10px var(--mono); border: 1px solid #ffff
     const run = {
       g, goal, opts, rng: opts.rng, speed: C.PX_PER_S * C.U_PER_PX, baseSpeed: C.PX_PER_S * C.U_PER_PX,
       status: 'running', clock, timeLeft: clock, elapsed: 0,
-      dist: 0, lane: 0, laneX: 0, y: 0, jt: -1,
+      dist: 0, lane: 0, laneX: 0, y: 0, jt: -1, slideT: 0, slideQueued: false,
       heading: LT.initialHeading(g, start, goal), path: [start], closed: new Set(), closureDone: false,
       segment: null, junction: null, turn: null, blocked: false, knockT: 0,
       obstacles: [], dodged: 0, hits: 0, banner: null, lossReason: null,
+      tokens: [], tokensTaken: 0,
     };
     run.junction = makeJunction(run, start, null, run.heading, 0, C.RUNIN_S * run.speed);
     run.junction.arrived = true; // already standing on the start platform
-    if (opts.obstacles && LT.tutorialObstacles) run.obstacles = LT.tutorialObstacles(run.speed);
+    // The run-in starts from a standstill and speeds up a lot, so time its signs (and the
+    // Service change) on the ramp: they go up exactly APPROACH_S before the runner arrives.
+    run.junction.signsFrom = LT.rampDist(Math.max(0, LT.travelTime(run.junction.gateDist) - C.APPROACH_S));
+    if (opts.obstacles && LT.tutorialObstacles) {
+      run.obstacles = LT.tutorialObstacles(run.speed);
+      run.tokens = [{ z: 2.75 * run.speed, lane: 0, air: false, taken: false }]; // first clock, between bag and scaffolding
+    }
     return run;
   };
 
@@ -2178,16 +2297,24 @@ kbd { display: inline-block; font: 700 10px var(--mono); border: 1px solid #ffff
         const n = Math.max(-1, Math.min(1, run.lane + direction));
         if (n !== run.lane) { run.lane = n; events.push({ type: 'move' }); }
       } else if (a === 'jump' && run.jt < 0) {
-        run.jt = 0; events.push({ type: 'jump' });
+        run.jt = 0; run.slideT = 0; run.slideQueued = false; events.push({ type: 'jump' });
+      } else if (a === 'duck') {
+        if (run.jt >= 0) run.slideQueued = true; // in the air: slide as soon as the runner lands
+        else if (run.slideT <= 0) { run.slideT = C.SLIDE_S; events.push({ type: 'duck' }); }
       }
     }
     run.elapsed += dt; run.timeLeft -= dt;
     if (run.turn && run.elapsed - run.turn.startedAt >= C.TURN_S) run.turn = null;
     run.laneX += (run.lane - run.laneX) * (1 - Math.exp(-C.LANE_TWEEN * dt));
+    run.slideT = Math.max(0, run.slideT - dt);
     if (run.jt >= 0) {
       run.jt += dt;
       const p = run.jt / C.JUMP_S;
-      if (p >= 1) { run.jt = -1; run.y = 0; } else run.y = C.JUMP_H * 4 * p * (1 - p);
+      if (p < 1) run.y = C.JUMP_H * 4 * p * (1 - p);
+      else {
+        run.jt = -1; run.y = 0;
+        if (run.slideQueued) { run.slideQueued = false; run.slideT = C.SLIDE_S; events.push({ type: 'duck' }); }
+      }
     }
     run.knockT = Math.max(0, run.knockT - dt);
 
@@ -2205,6 +2332,7 @@ kbd { display: inline-block; font: 700 10px var(--mono); border: 1px solid #ffff
     }
     if (LT.collide) LT.collide(run, events);
     if (run.status !== 'running') return events;
+    LT.collect(run, events);
 
     if (run.dist >= J.gateDist) {
       if (!J.arrived) {
@@ -2236,7 +2364,8 @@ kbd { display: inline-block; font: 700 10px var(--mono); border: 1px solid #ffff
   LT.tutorialObstacles = function (speed) {
     return [
       { z: 2 * speed, lane: 0, type: 'bag', hit: false, passed: false },
-      { z: 4 * speed, lane: 0, type: 'car', hit: false, passed: false },
+      { z: 3.5 * speed, lane: 0, type: 'scaffold', hit: false, passed: false },
+      { z: 5 * speed, lane: 0, type: 'car', hit: false, passed: false },
     ];
   };
 
@@ -2250,11 +2379,28 @@ kbd { display: inline-block; font: 700 10px var(--mono); border: 1px solid #ffff
     const pick = arr => arr[Math.floor(rnd() * arr.length)];
     for (let z = a; z <= b; z += (1.1 + 0.7 * rnd()) * sp) {
       const lanes = [-1, 0, 1].sort(() => rnd() - 0.5);
-      const pattern = pick(['bag', 'car', 'bag+car', 'car+car', 'foodTruck', 'bag+iceCreamTruck']);
+      const pattern = pick(['bag', 'car', 'bag+car', 'car+car', 'foodTruck', 'bag+iceCreamTruck', 'scaffold', 'bag+scaffold']);
       const types = pattern.split('+');
       types.forEach((type, i) => run.obstacles.push({ z, lane: lanes[i], type, hit: false, passed: false }));
+      // Clocks: often one in the row's free lane; sometimes one over a bag, for a jump instead of a dodge.
+      if (rnd() < 0.4) run.tokens.push({ z, lane: lanes[types.length], air: false, taken: false });
+      else if (types.includes('bag') && rnd() < 0.35) run.tokens.push({ z, lane: lanes[types.indexOf('bag')], air: true, taken: false });
     }
   };
+
+  // A clock is taken when the runner reaches it in its lane: on the ground for a ground clock,
+  // in the air for one floating over a bag.
+  LT.collect = function (run, events) {
+    for (const t of run.tokens) {
+      if (t.taken || Math.abs(run.dist - t.z) >= 0.6 || Math.abs(run.laneX - t.lane) >= 0.5) continue;
+      if (t.air ? run.y < 0.6 : run.y >= 0.5) continue;
+      t.taken = true; run.tokensTaken++; run.timeLeft += LT.CFG.TOKEN_S;
+      events.push({ type: 'token', seconds: LT.CFG.TOKEN_S });
+    }
+  };
+
+  // Score for a win: 100 per second left (clocks included) plus 25 per obstacle dodged.
+  LT.score = run => (run.status === 'won' ? Math.round(run.timeLeft * 100) + run.dodged * 25 : 0);
 
   LT.collide = function (run, events) {
     const C = LT.CFG;
@@ -2262,7 +2408,9 @@ kbd { display: inline-block; font: 700 10px var(--mono); border: 1px solid #ffff
       if (o.hit || o.passed) continue;
       const boxes = OBSTACLES[o.type], offset = run.dist - o.z;
       if (offset >= boxes[0].halfDepth) { o.passed = true; run.dodged++; continue; }
-      if (Math.abs(run.laneX - o.lane) >= 0.5 || !boxes.some(b => Math.abs(offset) < b.halfDepth && run.y < b.clearance)) continue;
+      const top = run.y + (run.slideT > 0 ? C.SLIDE_H : C.RUNNER_H);
+      const inBox = b => Math.abs(offset) < b.halfDepth && run.y < b.clearance && top > (b.floor || 0);
+      if (Math.abs(run.laneX - o.lane) >= 0.5 || !boxes.some(inBox)) continue;
       // Crash = game over (user rule). Clock is left as is for the summary.
       o.hit = true; run.hits++; run.knockT = C.KNOCK_S;
       run.status = 'lost'; run.lossReason = 'hit';
@@ -2680,7 +2828,9 @@ kbd { display: inline-block; font: 700 10px var(--mono); border: 1px solid #ffff
       car: [() => A.createCar('taxi'), () => A.createCar('sedan')],
       foodTruck: [() => A.createCar('foodTruck')],
       iceCreamTruck: [() => A.createCar('iceCreamTruck')],
+      scaffold: [() => A.createScaffold()],
     };
+    const tokenPool = []; // clock tokens (+seconds)
     function take(type, z) {
       const v = Math.floor(Math.abs(z * 7.31)) % VARIANT[type].length, key = type + v;
       pools[key] = pools[key] || []; used[key] = used[key] || 0;
@@ -2807,6 +2957,8 @@ kbd { display: inline-block; font: 700 10px var(--mono); border: 1px solid #ffff
         run: run.status === 'running' && !run.blocked ? 1 : 0,
         lean: Math.max(-1, Math.min(1, (run.lane - run.laneX) * 2 + bend * 0.85)),
         jumpY: run.y, hit: run.knockT > 0,
+        // ease into and out of the slide pose
+        slide: run.slideT > 0 ? Math.min(1, (root.LT.CFG.SLIDE_S - run.slideT) / 0.08, run.slideT / 0.12) : 0,
       });
       camera.position.set(Math.sin(yaw) * 6.6 + entryX, 3.45, Math.cos(yaw) * 6.6 + followZ);
       camera.lookAt(-Math.sin(yaw) * 12 + entryX, 1.45, -Math.cos(yaw) * 12 + followZ);
@@ -2822,6 +2974,17 @@ kbd { display: inline-block; font: 700 10px var(--mono); border: 1px solid #ffff
         if (m.userData.animate) m.userData.animate(t);
       }
       for (const k in pools) for (let i = used[k]; i < pools[k].length; i++) pools[k][i].visible = false;
+
+      let tokensUsed = 0;
+      for (const k of run.tokens) {
+        const vz = -(k.z - d);
+        if (k.taken || (seg?.entrySide && k.z < seg.startDist) || vz < -FAR || vz > 6) continue;
+        const m = tokenPool[tokensUsed] || (tokenPool[tokensUsed] = add(A.createTimeToken(root.LT.CFG.TOKEN_S)));
+        tokensUsed++;
+        m.visible = true; m.position.set(k.lane * LANE_W, k.air ? 2.05 : 0.7, vz);
+        m.userData.animate(t + k.z);
+      }
+      for (let i = tokensUsed; i < tokenPool.length; i++) tokenPool[i].visible = false;
 
       const showGate = root.LT.signsUp(run);
       lanes.forEach((L, i) => {
@@ -2925,7 +3088,7 @@ kbd { display: inline-block; font: 700 10px var(--mono); border: 1px solid #ffff
   });
   T('clockFor', (LT, json) => {
     const g = LT.buildGraph(json);
-    eq(LT.clockFor(g, '1', '3'), 42); eq(LT.clockFor(g, '6', '3'), 30);
+    eq(LT.clockFor(g, '1', '3'), 43); eq(LT.clockFor(g, '6', '3'), 31);
   });
   T('buildGraph rejects diagonal edge', (LT, json) => {
     const bad = JSON.parse(JSON.stringify(json)); bad.nodes[0].y += 10;
@@ -3084,6 +3247,7 @@ kbd { display: inline-block; font: 700 10px var(--mono); border: 1px solid #ffff
     const ahead = run.obstacles.filter(o => !o.hit && !o.passed && o.z > run.dist && o.z - run.dist < 0.9 * run.speed);
     const row = ahead.length ? ahead.filter(o => o.z === Math.min(...ahead.map(a => a.z))) : [];
     const mine = row.find(o => o.lane === run.lane);
+    if (mine && mine.type === 'scaffold') return mine.z - run.dist < 0.3 * run.speed && run.slideT <= 0 && run.y === 0 ? ['duck'] : [];
     if (mine && mine.type !== 'bag') {
       const free = [-1, 0, 1].filter(l => !row.some(o => o.lane === l && o.type !== 'bag'));
       const tgt = free.sort((a, b) => Math.abs(a - run.lane) - Math.abs(b - run.lane))[0];
@@ -3143,6 +3307,107 @@ kbd { display: inline-block; font: 700 10px var(--mono); border: 1px solid #ffff
       const dodged = runVehicle(LT, json, type, 'left', 0.6);
       eq(dodged.run.hits, 0, type); ok(dodged.vehicle.passed, type);
     }
+  });
+  T('ducking slides under scaffolding', (LT, json) => {
+    const { run, vehicle } = runVehicle(LT, json, 'scaffold', 'duck', 0.3);
+    eq(run.hits, 0); ok(vehicle.passed); eq(run.dodged, 1);
+  });
+  T('scaffolding stops a standing or jumping runner', (LT, json) => {
+    for (const action of ['none', 'jump']) {
+      const { run, vehicle } = runVehicle(LT, json, 'scaffold', action, LT.CFG.JUMP_S / 2);
+      eq(run.lossReason, 'hit', action); ok(vehicle.hit, action);
+    }
+    const dodged = runVehicle(LT, json, 'scaffold', 'left', 0.6);
+    eq(dodged.run.hits, 0, 'lane change');
+  });
+  T('sliding does not get under a bag or a car', (LT, json) => {
+    for (const type of ['bag', 'car']) {
+      const { run } = runVehicle(LT, json, type, 'duck', 0.3);
+      eq(run.lossReason, 'hit', type);
+    }
+  });
+  T('a slide lasts SLIDE_S, a jump ends it, and ducking mid-air slides on landing', (LT, json) => {
+    const g = LT.buildGraph(json);
+    let run = LT.createRun(g, { start: '5', obstacles: false });
+    eq(LT.step(run, DT, ['duck']).map(e => e.type), ['duck']);
+    ok(run.slideT > 0 && run.y === 0, 'sliding');
+    eq(LT.step(run, DT, ['duck']).filter(e => e.type === 'duck').length, 0, 'no second slide');
+    for (let t = 0; t < LT.CFG.SLIDE_S; t += DT) LT.step(run, DT, []);
+    eq(run.slideT, 0, 'slide over');
+    LT.step(run, DT, ['duck']); LT.step(run, DT, ['jump']);
+    ok(run.slideT === 0 && run.jt >= 0, 'jump ends the slide');
+    run = LT.createRun(g, { start: '5', obstacles: false });
+    LT.step(run, DT, ['jump']);
+    for (let t = 0; t < 0.2; t += DT) LT.step(run, DT, []);
+    LT.step(run, DT, ['duck']);
+    ok(run.y > 0 && run.slideT === 0, 'still airborne, no slide yet');
+    let slid = false;
+    for (let t = 0; t < LT.CFG.JUMP_S && !slid; t += DT) slid = LT.step(run, DT, []).some(e => e.type === 'duck');
+    ok(slid && run.y === 0 && run.slideT > 0, 'slides on landing');
+  });
+  T('the tutorial teaches a duck between the bag and the car', (LT, json) => {
+    const tut = LT.tutorialObstacles(10);
+    eq(tut.map(o => o.type), ['bag', 'scaffold', 'car']);
+    ok(tut.every(o => o.lane === 0), 'all in the centre lane');
+    const g = LT.buildGraph(json);
+    let clear = 0;
+    for (let f = 0; f < 400; f++) {
+      const run = LT.createRun(g, { start: '5', obstacles: false });
+      const sc = LT.tutorialObstacles(run.speed).find(o => o.type === 'scaffold');
+      run.obstacles = [sc];
+      for (let i = 0; i < 500 && run.status === 'running' && !sc.passed; i++) LT.step(run, DT, i === f ? ['duck'] : []);
+      if (sc.passed) clear++;
+    }
+    ok(clear * DT >= 0.4, 'duck window ' + Math.round(clear * DT * 1000) + ' ms');
+  });
+  // A run with one clock token at z = 20 and no obstacles; `act(run)` steers.
+  function runToken(LT, json, token, act) {
+    const run = LT.createRun(LT.buildGraph(json), { start: '5', obstacles: false });
+    run.tokens = [Object.assign({ z: 20, lane: 0, air: false, taken: false }, token)];
+    const events = [];
+    for (let i = 0; i < 180 && run.dist < 24; i++) for (const e of LT.step(run, DT, act ? act(run) : [])) events.push(e);
+    return { run, events };
+  }
+  T('a clock token adds TOKEN_S, once', (LT, json) => {
+    const { run, events } = runToken(LT, json, {});
+    eq(events.filter(e => e.type === 'token').length, 1); eq(run.tokensTaken, 1); ok(run.tokens[0].taken);
+    near(run.timeLeft, run.clock - run.elapsed + LT.CFG.TOKEN_S, 1e-9, 'clock gained TOKEN_S');
+  });
+  T('air tokens need a jump; tokens in another lane are missed', (LT, json) => {
+    eq(runToken(LT, json, { air: true }).run.tokensTaken, 0, 'air token, no jump');
+    const jump = r => (!r.jumped && 20 - r.dist <= r.speed * LT.CFG.JUMP_S / 2 ? (r.jumped = true, ['jump']) : []);
+    eq(runToken(LT, json, { air: true }, jump).run.tokensTaken, 1, 'air token, jumped');
+    eq(runToken(LT, json, { air: false }, jump).run.tokensTaken, 0, 'ground token, jumped over it');
+    eq(runToken(LT, json, { lane: 1 }).run.tokensTaken, 0, 'other lane');
+  });
+  T('the run-in has a clock between the bag and the scaffolding', (LT, json) => {
+    const run = LT.createRun(LT.buildGraph(json), { start: '5' });
+    const tut = run.obstacles, tok = run.tokens;
+    eq(tok.length, 1); eq([tok[0].lane, tok[0].air], [0, false]);
+    ok(tok[0].z > tut[0].z && tok[0].z < tut[1].z, 'between the bag and the scaffolding');
+  });
+  T('network: clocks sit in a free lane or over a bag, on obstacle rows', (LT, json, net) => {
+    const g = LT.buildGraph(net);
+    let tokens = 0, runs = 0;
+    for (let seed = 1; seed <= 10; seed++) for (const s of LT.eligibleStarts(g, '3')) {
+      const run = LT.createRun(g, { start: s, rng: LT.mulberry32(seed) });
+      for (let t = 0; t < 90 && run.status === 'running'; t += DT) LT.step(run, DT, dodger(LT, run));
+      runs++; tokens += run.tokens.length - 1;
+      for (const k of run.tokens.slice(1)) {
+        const row = run.obstacles.filter(o => o.z === k.z), at = ' seed ' + seed + ' start ' + s;
+        ok(row.length, 'token off an obstacle row' + at);
+        if (k.air) ok(row.some(o => o.lane === k.lane && o.type === 'bag'), 'air token not over a bag' + at);
+        else ok(!row.some(o => o.lane === k.lane), 'ground token inside an obstacle' + at);
+      }
+    }
+    ok(tokens / runs >= 2, 'clocks per run: ' + (tokens / runs).toFixed(1));
+  });
+  T('score: 100 per second left plus 25 per obstacle dodged, only for a win', (LT, json) => {
+    const run = LT.createRun(LT.buildGraph(json), { start: '5', obstacles: false });
+    run.timeLeft = 8.26; run.dodged = 7;
+    eq(LT.score(run), 0, 'not won yet');
+    run.status = 'won';
+    eq(LT.score(run), 826 + 175);
   });
   T('dodge left and right', (LT, json) => {
     for (const k of ['left', 'right']) {
@@ -3294,6 +3559,21 @@ kbd { display: inline-block; font: 700 10px var(--mono); border: 1px solid #ffff
     const v0 = LT.CFG.PX_PER_S * LT.CFG.U_PER_PX;
     let d = 0, t = 0; while (d < 400) { d += v0 * Math.min(LT.CFG.SPEED_MAX, 1 + LT.CFG.SPEED_RAMP * t) * 0.001; t += 0.001; }
     near(LT.travelTime(400), t, 0.01);
+    for (const u of [50, 300, 900]) near(LT.rampDist(LT.travelTime(u)), u, 1e-6, 'rampDist inverts travelTime at ' + u);
+  });
+  T('the run-in signs and Service change go up 3.5 s before the start crossing', (LT, json, net) => {
+    const g = LT.buildGraph(net);
+    for (const s of LT.eligibleStarts(g, '3')) {
+      const run = LT.createRun(g, { start: s, obstacles: false });
+      let up = null, closure = null;
+      while (!run.segment && run.status === 'running') {
+        const ev = LT.step(run, DT, autopilot(LT, run));
+        if (up === null && LT.signsUp(run)) up = run.elapsed;
+        if (ev.some(e => e.type === 'closure')) closure = run.elapsed;
+      }
+      near(run.elapsed - up, LT.CFG.APPROACH_S, 2 * DT, 'start ' + s + ' signs');
+      eq(closure, up, 'start ' + s + ' closure with the signs');
+    }
   });
 
   root.__LT_T = { T, eq, ok, near, firstClosure, autopilot, simulate, dodger };
@@ -3317,7 +3597,7 @@ kbd { display: inline-block; font: 700 10px var(--mono); border: 1px solid #ffff
     <div class="stage" id="stage">
       <canvas id="scene" aria-label="New York street runner"></canvas>
       <div class="hud">
-        <div class="timer"><span>TRAIN DEPARTS IN</span><div class="clock" id="clock">00.0</div></div>
+        <div class="timer"><span>TRAIN DEPARTS IN</span><div class="clock" id="clock">00.0</div><div class="bonus" id="bonus" aria-live="polite"></div></div>
       </div>
       <button id="btn-pause" class="pause" aria-label="Pause run"><span aria-hidden="true">Ⅱ</span></button>
       <div class="banner" id="banner" hidden>Service change</div>
@@ -3330,10 +3610,11 @@ kbd { display: inline-block; font: 700 10px var(--mono); border: 1px solid #ffff
           <h1>LAST<br>TRAIN <span>NYC</span></h1>
           <p class="goal">Catch the last train at Grand Central.</p>
           <p class="where" id="where"></p>
-          <p class="help">Jump over bags and cars. Dodge food and ice cream trucks. Turn at intersections.</p>
+          <p class="help">Jump bags and cars, duck under scaffolding, dodge trucks, and grab clocks for extra time. Turn at intersections.</p>
+          <p class="best" id="best-start" hidden></p>
           <button id="btn-start" class="primary">Start run <span aria-hidden="true">→</span></button>
-          <p class="keys"><span><kbd>←</kbd> <kbd>→</kbd> Move</span><span><kbd>Space</kbd> Jump</span></p>
-          <p class="touch-help">Swipe sideways to move or up to jump.</p>
+          <p class="keys"><span><kbd>←</kbd> <kbd>→</kbd> Move</span><span><kbd>Space</kbd> Jump</span><span><kbd>↓</kbd> Duck</span></p>
+          <p class="touch-help">Swipe sideways to move, up to jump, down to duck.</p>
         </div>
       </div>
       <div class="overlay" id="ov-resume" hidden><div class="card"><h2>Paused</h2><button id="btn-resume" class="primary">Resume</button></div></div>
@@ -3342,6 +3623,7 @@ kbd { display: inline-block; font: 700 10px var(--mono); border: 1px solid #ffff
           <h2 id="end-title"></h2>
           <p id="end-route" class="route"></p>
           <p id="end-stats" class="stats"></p>
+          <p id="end-score" class="score" hidden></p>
           <button id="btn-again" class="primary"></button>
         </div>
       </div>
@@ -3357,6 +3639,7 @@ kbd { display: inline-block; font: 700 10px var(--mono); border: 1px solid #ffff
     </aside>
     <div class="controls" id="controls">
       <button data-act="left" aria-label="Move left">←</button>
+      <button data-act="duck" aria-label="Duck">Duck</button>
       <button data-act="jump" aria-label="Jump">Jump</button>
       <button data-act="right" aria-label="Move right">→</button>
     </div>
@@ -3374,11 +3657,26 @@ kbd { display: inline-block; font: 700 10px var(--mono); border: 1px solid #ffff
 
   let run, mode = 'ready', queue = [], last = null;
 
+  // Best score of the day on this device, so a kiosk keeps it between players.
+  // Storage can be off (private window, file:// in some browsers): the game just skips the record.
+  const BEST_KEY = 'last-train-nyc.best';
+  const today = () => new Date().toLocaleDateString('en-CA'); // YYYY-MM-DD, local time
+  const fmt = n => n.toLocaleString('en-US');
+  function readBest() {
+    try { const b = JSON.parse(localStorage.getItem(BEST_KEY)); return b && b.day === today() ? b.score : null; } catch (e) { return null; }
+  }
+  function saveBest(score) {
+    try { localStorage.setItem(BEST_KEY, JSON.stringify({ day: today(), score })); } catch (e) { /* no storage: no record */ }
+  }
+
   function newRun() {
     run = LT.createRun(g, { start: pickStart(), goal: GOAL });
     queue = []; minimap.reset();
     $('banner').hidden = true;
     $('where').textContent = `You're at ${name(run.path[0])}.`;
+    const best = readBest();
+    $('best-start').hidden = best === null;
+    $('best-start').textContent = best === null ? '' : `Best today: ${fmt(best)}`;
     updateHud();
   }
   function focusGame() { if (document.activeElement) document.activeElement.blur(); gameEl.focus({ preventScroll: true }); }
@@ -3419,12 +3717,18 @@ kbd { display: inline-block; font: 700 10px var(--mono); border: 1px solid #ffff
     mode = 'ended'; gameEl.dataset.mode = mode;
     const route = run.path.map(name).join(' → ');
     const obstacle = run.obstacles.find(o => o.hit);
-    const obstacleName = { car: 'a car', bag: 'a bag', foodTruck: 'a food truck', iceCreamTruck: 'an ice cream truck' }[obstacle?.type];
+    const obstacleName = { car: 'a car', bag: 'a bag', foodTruck: 'a food truck', iceCreamTruck: 'an ice cream truck', scaffold: 'scaffolding' }[obstacle?.type];
     $('end-title').textContent = won ? 'You caught the last train.' : run.lossReason === 'hit' ? 'You crashed.' : 'Last train departed.';
     $('end-route').textContent = route;
     $('end-stats').textContent = won
-      ? `Time left ${run.timeLeft.toFixed(1)}s · Dodged ${run.dodged}`
+      ? `Time left ${run.timeLeft.toFixed(1)}s · Dodged ${run.dodged} · Clocks ${run.tokensTaken}`
       : `${run.lossReason === 'hit' ? 'Hit ' + obstacleName + ' · ' : ''}Reached: ${name(run.path[run.path.length - 1])}`;
+    const best = readBest(), score = LT.score(run), isBest = won && (best === null || score > best);
+    if (isBest) saveBest(score);
+    $('end-score').textContent = won ? `Score ${fmt(score)} · ${isBest ? 'New best today!' : 'Best today ' + fmt(best)}`
+      : best === null ? '' : `Best today: ${fmt(best)}`;
+    $('end-score').hidden = !$('end-score').textContent;
+    $('end-score').classList.toggle('new-best', isBest);
     $('btn-again').textContent = won ? 'Play again' : 'Try again';
     $('ov-end').hidden = false; $('ov-end').classList.toggle('won', won);
     $('btn-again').focus({ preventScroll: true });
@@ -3433,13 +3737,16 @@ kbd { display: inline-block; font: 700 10px var(--mono); border: 1px solid #ffff
     for (const e of events) {
       if (e.type === 'hit') {
         stage.classList.remove('nudge'); void stage.offsetWidth; stage.classList.add('nudge');
+      } else if (e.type === 'token') {
+        const b = $('bonus'); b.textContent = `+${e.seconds}s`;
+        b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop');
       } else if (e.type === 'win') end(true);
       else if (e.type === 'lose') end(false);
     }
   }
 
   // ---- Input ----
-  const KEYS = { ArrowLeft: 'left', a: 'left', A: 'left', ArrowRight: 'right', d: 'right', D: 'right', ArrowUp: 'jump', w: 'jump', W: 'jump', ' ': 'jump' };
+  const KEYS = { ArrowLeft: 'left', a: 'left', A: 'left', ArrowRight: 'right', d: 'right', D: 'right', ArrowUp: 'jump', w: 'jump', W: 'jump', ' ': 'jump', ArrowDown: 'duck', s: 'duck', S: 'duck' };
   window.addEventListener('keydown', e => {
     // Kiosk: Enter/Space starts from the title screen, resumes from pause and restarts from the end screen.
     // Key repeat is ignored, so a jump key still held through a crash does not skip the end screen.
@@ -3458,6 +3765,7 @@ kbd { display: inline-block; font: 700 10px var(--mono); border: 1px solid #ffff
     const dx = e.clientX - touch.x, dy = e.clientY - touch.y; touch = null;
     if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 20) queue.push(dx < 0 ? 'left' : 'right');
     else if (dy < -20) queue.push('jump');
+    else if (dy > 20) queue.push('duck');
   });
   stage.addEventListener('pointercancel', () => (touch = null));
   for (const b of document.querySelectorAll('#controls button')) {
