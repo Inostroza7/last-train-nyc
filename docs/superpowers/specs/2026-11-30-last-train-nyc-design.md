@@ -227,7 +227,7 @@ The plan (`docs/superpowers/plans/2026-11-30-last-train-nyc.md`) lists the `LT` 
 
 ### 11.1 Automated checks
 
-`node tests/run.mjs` runs 41 checks and prints `PASS 41/41`. Opening `index.html#selftest` runs the same 41 in the page. They cover:
+`node tests/run.mjs` runs 41 checks and prints `PASS 41/41`. Opening `index.html#selftest` runs the same 41 in the page. CI (`.github/workflows/ci.yml`) runs them on every push to `main` and every pull request, and fails if `index.html` differs from a fresh `node build.mjs`. They cover:
 
 - **Graph and routing:**
   - eligible starts, edge keys and lengths, relative directions and start headings;
@@ -290,9 +290,6 @@ From `LT.CFG` in `src/logic.js`. Times are seconds of run time; distances scale 
 - **Arrival scene:** train doors closing at Grand Central. `LTArt.createSubwayCar` exists but is unused.
 - **Audio.**
 - **Mobile polish:** minimap text is about 7 px on a phone, and the longest turn hint wraps.
-- **Repo:**
-  - no README and no CI;
-  - nothing regenerates `index.html` except running `node build.mjs`, so a forgotten build leaves it out of date.
 
 ## 14. History
 

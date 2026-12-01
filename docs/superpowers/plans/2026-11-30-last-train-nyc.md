@@ -31,6 +31,7 @@ node tests/run.mjs
   - `?start=<id>` forces an eligible start station.
   - `#selftest` runs the 41 checks in the page and prints `SELFTEST PASS 41/41`.
 - **After editing** `src/`, `tests/` or `maps/`, run `node build.mjs`. `index.html` is generated and committed, and nothing else regenerates it.
+- **CI** (`.github/workflows/ci.yml`, on pushes to `main` and on pull requests) runs `node tests/run.mjs`, rebuilds, and fails if `index.html` differs from the committed one.
 - **Deploy** as static files; `.vercelignore` keeps tool folders out of a Vercel upload.
 
 ## Global constraints
@@ -214,6 +215,5 @@ The network-map checks state invariants, not values. They should keep passing af
 ## Known gaps
 
 - **Not unit-tested:** the UI and the minimap. They need a real browser; the minimap was measured with a script injected into the page, which is not in the repo.
-- **Repo:** no README and no CI, and a forgotten `node build.mjs` leaves `index.html` out of date.
 - **Mobile:** minimap text is about 7 px, and the longest turn hint wraps.
 - **Arrival scene and audio** are not built (spec §13).
