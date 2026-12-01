@@ -243,8 +243,20 @@
     eq(run.hits, 0); ok(vehicle.passed); eq(run.dodged, 1);
   });
   T('landing before the car is clear still crashes', (LT, json) => {
-    const { run, vehicle } = runVehicle(LT, json, 'car', 'jump', LT.CFG.JUMP_S / 2 + 0.1);
+    const { run, vehicle } = runVehicle(LT, json, 'car', 'jump', LT.CFG.JUMP_S / 2 + 0.2);
     eq(run.lossReason, 'hit'); ok(vehicle.hit);
+  });
+  T('the tutorial car gives >= 0.2 s to time a jump', (LT, json) => {
+    const g = LT.buildGraph(json);
+    let clear = 0;
+    for (let f = 0; f < 300; f++) {
+      const run = LT.createRun(g, { start: '5', obstacles: false });
+      const car = LT.tutorialObstacles(run.speed).find(o => o.type === 'car');
+      run.obstacles = [car];
+      for (let i = 0; i < 400 && run.status === 'running' && !car.passed; i++) LT.step(run, DT, i === f ? ['jump'] : []);
+      if (car.passed) clear++;
+    }
+    ok(clear * DT >= 0.2, 'jump window ' + Math.round(clear * DT * 1000) + ' ms');
   });
   T('food trucks and ice cream trucks require a lane change', (LT, json) => {
     for (const type of ['foodTruck', 'iceCreamTruck']) {

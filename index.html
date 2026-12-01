@@ -1934,11 +1934,14 @@ kbd { display: inline-block; font: 700 10px var(--mono); border: 1px solid #ffff
     SHORT_AFTER_S: 1.25, SHORT_BEFORE_S: 1.4,
   };
 
+  // Each obstacle is one or more boxes along the run (longest first): half its depth and the
+  // height a jump must clear while over it.
   const OBSTACLES = {
-    bag: { halfDepth: 0.6, clearance: LT.CFG.BAG_H },
-    car: { halfDepth: 1.1, clearance: 1.55 },
-    foodTruck: { halfDepth: 1.25, clearance: Infinity },
-    iceCreamTruck: { halfDepth: 1.25, clearance: Infinity },
+    bag: [{ halfDepth: 0.6, clearance: LT.CFG.BAG_H }],
+    // Cars follow their art: bonnet and boot ~0.9 high end to end, cabin and taxi sign 1.55 in the middle.
+    car: [{ halfDepth: 1.1, clearance: 0.9 }, { halfDepth: 0.55, clearance: 1.55 }],
+    foodTruck: [{ halfDepth: 1.25, clearance: Infinity }],
+    iceCreamTruck: [{ halfDepth: 1.25, clearance: Infinity }],
   };
 
   const VEC = { N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0] };
@@ -2244,10 +2247,9 @@ kbd { display: inline-block; font: 700 10px var(--mono); border: 1px solid #ffff
     const C = LT.CFG;
     for (const o of run.obstacles) {
       if (o.hit || o.passed) continue;
-      const { halfDepth, clearance } = OBSTACLES[o.type];
-      const offset = run.dist - o.z;
-      if (offset >= halfDepth) { o.passed = true; run.dodged++; continue; }
-      if (offset <= -halfDepth || Math.abs(run.laneX - o.lane) >= 0.5 || run.y >= clearance) continue;
+      const boxes = OBSTACLES[o.type], offset = run.dist - o.z;
+      if (offset >= boxes[0].halfDepth) { o.passed = true; run.dodged++; continue; }
+      if (Math.abs(run.laneX - o.lane) >= 0.5 || !boxes.some(b => Math.abs(offset) < b.halfDepth && run.y < b.clearance)) continue;
       // Crash = game over (user rule). Clock is left as is for the summary.
       o.hit = true; run.hits++; run.knockT = C.KNOCK_S;
       run.status = 'lost'; run.lossReason = 'hit';
@@ -3090,8 +3092,20 @@ kbd { display: inline-block; font: 700 10px var(--mono); border: 1px solid #ffff
     eq(run.hits, 0); ok(vehicle.passed); eq(run.dodged, 1);
   });
   T('landing before the car is clear still crashes', (LT, json) => {
-    const { run, vehicle } = runVehicle(LT, json, 'car', 'jump', LT.CFG.JUMP_S / 2 + 0.1);
+    const { run, vehicle } = runVehicle(LT, json, 'car', 'jump', LT.CFG.JUMP_S / 2 + 0.2);
     eq(run.lossReason, 'hit'); ok(vehicle.hit);
+  });
+  T('the tutorial car gives >= 0.2 s to time a jump', (LT, json) => {
+    const g = LT.buildGraph(json);
+    let clear = 0;
+    for (let f = 0; f < 300; f++) {
+      const run = LT.createRun(g, { start: '5', obstacles: false });
+      const car = LT.tutorialObstacles(run.speed).find(o => o.type === 'car');
+      run.obstacles = [car];
+      for (let i = 0; i < 400 && run.status === 'running' && !car.passed; i++) LT.step(run, DT, i === f ? ['jump'] : []);
+      if (car.passed) clear++;
+    }
+    ok(clear * DT >= 0.2, 'jump window ' + Math.round(clear * DT * 1000) + ' ms');
   });
   T('food trucks and ice cream trucks require a lane change', (LT, json) => {
     for (const type of ['foodTruck', 'iceCreamTruck']) {

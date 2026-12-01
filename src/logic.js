@@ -16,11 +16,14 @@
     SHORT_AFTER_S: 1.25, SHORT_BEFORE_S: 1.4,
   };
 
+  // Each obstacle is one or more boxes along the run (longest first): half its depth and the
+  // height a jump must clear while over it.
   const OBSTACLES = {
-    bag: { halfDepth: 0.6, clearance: LT.CFG.BAG_H },
-    car: { halfDepth: 1.1, clearance: 1.55 },
-    foodTruck: { halfDepth: 1.25, clearance: Infinity },
-    iceCreamTruck: { halfDepth: 1.25, clearance: Infinity },
+    bag: [{ halfDepth: 0.6, clearance: LT.CFG.BAG_H }],
+    // Cars follow their art: bonnet and boot ~0.9 high end to end, cabin and taxi sign 1.55 in the middle.
+    car: [{ halfDepth: 1.1, clearance: 0.9 }, { halfDepth: 0.55, clearance: 1.55 }],
+    foodTruck: [{ halfDepth: 1.25, clearance: Infinity }],
+    iceCreamTruck: [{ halfDepth: 1.25, clearance: Infinity }],
   };
 
   const VEC = { N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0] };
@@ -326,10 +329,9 @@
     const C = LT.CFG;
     for (const o of run.obstacles) {
       if (o.hit || o.passed) continue;
-      const { halfDepth, clearance } = OBSTACLES[o.type];
-      const offset = run.dist - o.z;
-      if (offset >= halfDepth) { o.passed = true; run.dodged++; continue; }
-      if (offset <= -halfDepth || Math.abs(run.laneX - o.lane) >= 0.5 || run.y >= clearance) continue;
+      const boxes = OBSTACLES[o.type], offset = run.dist - o.z;
+      if (offset >= boxes[0].halfDepth) { o.passed = true; run.dodged++; continue; }
+      if (Math.abs(run.laneX - o.lane) >= 0.5 || !boxes.some(b => Math.abs(offset) < b.halfDepth && run.y < b.clearance)) continue;
       // Crash = game over (user rule). Clock is left as is for the summary.
       o.hit = true; run.hits++; run.knockT = C.KNOCK_S;
       run.status = 'lost'; run.lossReason = 'hit';
