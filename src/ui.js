@@ -16,6 +16,7 @@
         <div class="timer"><span>TRAIN DEPARTS IN</span><div class="clock" id="clock">00.0</div><div class="bonus" id="bonus" aria-live="polite"></div></div>
       </div>
       <button id="btn-pause" class="pause" aria-label="Pause run"><span aria-hidden="true">Ⅱ</span></button>
+      <button id="btn-mute" class="pause mute" aria-label="Mute sound (M)" aria-pressed="false">🔊</button>
       <div class="banner" id="banner" hidden>Service change</div>
       <div class="junction-guide" id="junction-guide" hidden>
         <div class="exits" id="exits"><span data-l="-1"></span><span data-l="0"></span><span data-l="1"></span></div>
@@ -97,12 +98,17 @@
   }
   function focusGame() { if (document.activeElement) document.activeElement.blur(); gameEl.focus({ preventScroll: true }); }
   function begin() {
+    const resuming = mode === 'paused';
     ['ov-start', 'ov-end', 'ov-resume'].forEach(id => ($(id).hidden = true));
     mode = 'running'; gameEl.dataset.mode = mode; last = null; focusGame();
+    LTSound.init();
+    if (resuming) LTSound.resume();
+    else { LTSound.play('start', 0.7); LTSound.startMusic(); lastTick = null; }
   }
   function pause() {
     if (mode !== 'running') return;
     mode = 'paused'; gameEl.dataset.mode = mode; queue = [];
+    LTSound.suspend();
     $('ov-resume').hidden = false;
     $('btn-resume').focus({ preventScroll: true });
   }
@@ -131,6 +137,7 @@
   }
   function end(won) {
     mode = 'ended'; gameEl.dataset.mode = mode;
+    LTSound.stopMusic(); LTSound.play(won ? 'win' : 'lose');
     const route = run.path.map(name).join(' → ');
     const obstacle = run.obstacles.find(o => o.hit);
     const obstacleName = { car: 'a car', bag: 'a bag', foodTruck: 'a food truck', iceCreamTruck: 'an ice cream truck', scaffold: 'scaffolding' }[obstacle?.type];
@@ -149,8 +156,25 @@
     $('ov-end').hidden = false; $('ov-end').classList.toggle('won', won);
     $('btn-again').focus({ preventScroll: true });
   }
+  const SFX = { hit: 'crash', token: 'pickup', closure: 'chime', blocked: 'blocked', jump: 'jump', duck: 'duck', move: 'lane' };
+  const HONKERS = new Set(['car', 'foodTruck', 'iceCreamTruck']);
+  let lastTick = null;
+  // Sounds that come from state rather than events: low-time ticks and a horn for a vehicle bearing down.
+  function ambientSounds() {
+    if (run.timeLeft < 10) {
+      const s = Math.ceil(run.timeLeft);
+      if (s !== lastTick) { lastTick = s; LTSound.play('tick', 0.8); }
+    }
+    for (const o of run.obstacles) {
+      if (o.honked || o.hit || !HONKERS.has(o.type) || o.lane !== run.lane) continue;
+      const ahead = o.z - run.dist;
+      if (ahead > 0 && ahead < 1.3 * run.speed) { o.honked = true; LTSound.play('horn', 0.55); }
+    }
+  }
   function handle(events) {
     for (const e of events) {
+      if (SFX[e.type]) LTSound.play(SFX[e.type]);
+      if (e.type === 'pass' && run.turn && run.turn.startedAt === run.elapsed) LTSound.play('turn');
       if (e.type === 'hit') {
         stage.classList.remove('nudge'); void stage.offsetWidth; stage.classList.add('nudge');
       } else if (e.type === 'token') {
@@ -191,6 +215,10 @@
   }
   $('btn-start').addEventListener('click', begin);
   $('btn-pause').addEventListener('click', pause);
+  const syncMute = () => { $('btn-mute').textContent = LTSound.isMuted() ? '🔇' : '🔊'; $('btn-mute').setAttribute('aria-pressed', LTSound.isMuted()); };
+  $('btn-mute').addEventListener('click', () => { LTSound.toggleMute(); syncMute(); if (mode === 'running') focusGame(); });
+  window.addEventListener('keydown', e => { if ((e.key === 'm' || e.key === 'M') && !e.repeat) { LTSound.toggleMute(); syncMute(); } });
+  syncMute();
   $('btn-resume').addEventListener('click', begin);
   $('btn-again').addEventListener('click', () => { newRun(); begin(); });
   document.addEventListener('visibilitychange', () => {
@@ -212,6 +240,7 @@
     if (mode === 'running') {
       const acts = queue; queue = [];
       handle(LT.step(run, dt, acts));
+      if (run.status === 'running') ambientSounds();
       updateHud();
     }
     minimap.update(run, dt);

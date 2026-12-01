@@ -79,6 +79,7 @@ button:focus-visible { outline: 2px solid white; outline-offset: 3px; }
 .timer:has(.low) { border-bottom-color: var(--red); }
 .pause { position: absolute; top: 16px; right: 16px; width: 44px; height: 44px; background: #111824ef; color: var(--ivory); border: 1px solid var(--line); font-size: 22px; }
 .pause:hover { background: #273141; }
+.mute { right: 68px; font-size: 18px; }
 .game:not([data-mode="running"]) .pause, .game[data-mode="ready"] .hud { display: none; }
 .nudge { animation: nudge .3s ease-out; }
 @keyframes nudge { 30% { transform: translateY(4px); } }
@@ -228,4 +229,5 @@ kbd { display: inline-block; font: 700 10px var(--mono); border: 1px solid #ffff
     font-size: 10.5px; opacity: .72; text-shadow: 0 1px 2px #000a;
   }
   .pause { right: auto; left: 16px; }
+  .mute { left: 68px; }
 }
