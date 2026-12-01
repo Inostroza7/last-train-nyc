@@ -215,5 +215,5 @@ The network-map checks state invariants, not values. They should keep passing af
 ## Known gaps
 
 - **Not unit-tested:** the UI and the minimap. They need a real browser; the minimap was measured with a script injected into the page, which is not in the repo.
-- **Mobile:** minimap text is about 7 px, and the longest turn hint wraps.
+- **Mobile:** minimap text is about 7 px. The longest turn hint still fits one line at 375 px.
 - **Arrival scene and audio** are not built (spec §13).

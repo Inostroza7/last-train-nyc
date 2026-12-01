@@ -289,7 +289,7 @@ From `LT.CFG` in `src/logic.js`. Times are seconds of run time; distances scale 
 
 - **Arrival scene:** train doors closing at Grand Central. `LTArt.createSubwayCar` exists but is unused.
 - **Audio.**
-- **Mobile polish:** minimap text is about 7 px on a phone, and the longest turn hint wraps.
+- **Mobile polish:** minimap text is about 7 px on a phone. The HUD fits a 375 px screen, including the longest turn hint on one line.
 
 ## 14. History
 
