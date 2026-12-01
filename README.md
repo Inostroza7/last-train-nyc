@@ -37,7 +37,7 @@ Build `index.html` from `src/`, `maps/` and `vendor/`:
 node build.mjs
 ```
 
-Run the logic checks (expect `PASS 41/41`):
+Run the logic checks (expect `PASS 42/42`):
 
 ```bash
 node tests/run.mjs

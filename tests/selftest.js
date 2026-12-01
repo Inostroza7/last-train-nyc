@@ -124,6 +124,22 @@
       ok(lead !== null && lead >= 3.0, 'start ' + s + ' lead ' + lead);
     }
   });
+  T('the Service change happens when its signs go up', (LT, json, net) => {
+    for (const map of [json, net]) {
+      const g = LT.buildGraph(map);
+      for (const s of LT.eligibleStarts(g, '3')) {
+        const run = LT.createRun(g, { start: s, obstacles: false });
+        let J = run.junction, signs = null, closure = null;
+        for (let t = 0; t < 60 && (closure === null || signs === null); t += DT) {
+          const ev = LT.step(run, DT, autopilot(LT, run));
+          if (run.junction !== J) { J = run.junction; signs = null; }
+          if (signs === null && LT.signsUp(run)) signs = run.elapsed;
+          if (ev.some(e => e.type === 'closure')) closure = run.elapsed;
+        }
+        ok(closure !== null && closure === signs, 'start ' + s + ': closure at ' + closure + ' s, signs at ' + signs + ' s');
+      }
+    }
+  });
   T('blocked then recover', (LT, json) => {
     const g = LT.buildGraph(json);
     const run = LT.createRun(g, { start: '5', obstacles: false });

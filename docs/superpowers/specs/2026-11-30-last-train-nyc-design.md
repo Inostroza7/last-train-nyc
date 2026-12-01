@@ -101,7 +101,7 @@ A closed exit that was useful stays listed, marked closed, so the signs can say 
 
 - **Which exit closes.** At the first crossing with two or more useful exits, the exit on the current shortest route closes. On this map that is always the start crossing, during the run-in.
 - **Shortest route.** Fewest hops (BFS, ties broken by station number), never through the street behind the runner. At the start that is the street behind the start heading, so the closure always lands on an exit the player can see.
-- **Timing.** The closure happens 3.5 s of run time before that crossing.
+- **Timing.** The closure lands at the moment that crossing's signs go up (§7.9), so no sign ever shows the closed exit as open. On this map that leaves about 3.05 s to react.
 - **One state change.** `closed.add(edge)` drives everything:
   - a red X and a dimmed street on the minimap;
   - a red "Closed" sign and a road-closed barricade on that exit;
@@ -227,7 +227,7 @@ The plan (`docs/superpowers/plans/2026-11-30-last-train-nyc.md`) lists the `LT` 
 
 ### 11.1 Automated checks
 
-`node tests/run.mjs` runs 41 checks and prints `PASS 41/41`. Opening `index.html#selftest` runs the same 41 in the page. CI (`.github/workflows/ci.yml`) runs them on every push to `main` and every pull request, and fails if `index.html` differs from a fresh `node build.mjs`. They cover:
+`node tests/run.mjs` runs 42 checks and prints `PASS 42/42`. Opening `index.html#selftest` runs the same 42 in the page. CI (`.github/workflows/ci.yml`) runs them on every push to `main` and every pull request, and fails if `index.html` differs from a fresh `node build.mjs`. They cover:
 
 - **Graph and routing:**
   - eligible starts, edge keys and lengths, relative directions and start headings;
@@ -235,7 +235,7 @@ The plan (`docs/superpowers/plans/2026-11-30-last-train-nyc.md`) lists the `LT` 
   - the closure edge per start, closed exits listed as closed, diagonal edges rejected.
 - **Run state:**
   - a full run per start on both maps;
-  - at least 3 s to react to the closure;
+  - at least 3 s to react to the closure, which lands as its signs go up;
   - blocked then released, a closed exit never taken, turns only through the turn window;
   - lane clamp, no double jump, losing by time, a clean reset, minimap progress.
 - **Obstacles:**
@@ -275,7 +275,6 @@ From `LT.CFG` in `src/logic.js`. Times are seconds of run time; distances scale 
 | `RUNIN_S` | 8 | Run-in on the start street before the first crossing. |
 | `SLACK_S` | 8 | Spare time added to each run's clock. |
 | `APPROACH_S` | 3.5 | Signs go up this long before a crossing (or at the block start, if later). |
-| `CLOSE_LEAD_S` | 3.5 | The Service change happens this long before its crossing. |
 | `GATE_CLEAR_S` | 1.5 | Normal blocks: no obstacles this long after a crossing. |
 | `SHORT_AFTER_S`, `SHORT_BEFORE_S` | 1.25, 1.4 | Short blocks: no obstacles this long after a crossing and before the next one. |
 | `TURN_WINDOW_S` | 1.15 | ←/→ choose the turn this long before a crossing. |
@@ -316,3 +315,4 @@ From `LT.CFG` in `src/logic.js`. Times are seconds of run time; distances scale 
   - [#4](https://github.com/Inostroza7/last-train-nyc/pull/4): the minimap zooms to the route ahead and places labels by measured size.
   - [#5](https://github.com/Inostroza7/last-train-nyc/pull/5): the car hitbox follows its silhouette (tutorial car jump window 117 → 233 ms).
   - [#6](https://github.com/Inostroza7/last-train-nyc/pull/6): the turn hint only orders a turn when there is no way straight on.
+- **2026-12-01.** The Service change lands as its crossing's signs go up. It used to fire about 0.33 s earlier, measured with the current speed rather than the block's start speed, so the banner and the minimap X showed before the signs. `CLOSE_LEAD_S` is gone.

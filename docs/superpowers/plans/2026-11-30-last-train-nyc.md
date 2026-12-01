@@ -21,7 +21,7 @@ Build `index.html` (about 765 KB, everything inlined):
 node build.mjs
 ```
 
-Run the logic checks (expect `PASS 41/41`):
+Run the logic checks (expect `PASS 42/42`):
 
 ```bash
 node tests/run.mjs
@@ -29,7 +29,7 @@ node tests/run.mjs
 
 - **Play.** Open `index.html` by double-click, or serve the folder (for example `python3 -m http.server`) and open `/index.html`.
   - `?start=<id>` forces an eligible start station.
-  - `#selftest` runs the 41 checks in the page and prints `SELFTEST PASS 41/41`.
+  - `#selftest` runs the 42 checks in the page and prints `SELFTEST PASS 42/42`.
 - **After editing** `src/`, `tests/` or `maps/`, run `node build.mjs`. `index.html` is generated and committed, and nothing else regenerates it.
 - **CI** (`.github/workflows/ci.yml`, on pushes to `main` and on pull requests) runs `node tests/run.mjs`, rebuilds, and fails if `index.html` differs from the committed one.
 - **Deploy** as static files; `.vercelignore` keeps tool folders out of a Vercel upload.
@@ -54,7 +54,7 @@ node tests/run.mjs
   - `dt` is clamped to 0.05 s.
 - **Fairness invariants** (each has a test):
   - at least 3 s of signs before every crossing;
-  - at least 3 s to react to the Service change;
+  - at least 3 s to react to the Service change, which lands as its signs go up;
   - nothing left to dodge inside the turn window;
   - at least 0.6 s to react after a turn;
   - at least 0.2 s to time the tutorial car jump;
@@ -198,7 +198,7 @@ The network-map checks state invariants, not values. They should keep passing af
 
 ## Acceptance checks
 
-**Automated:** `node tests/run.mjs` and `index.html#selftest`, 41/41. The groups are listed in spec §11.
+**Automated:** `node tests/run.mjs` and `index.html#selftest`, 42/42. The groups are listed in spec §11.
 
 **In the browser** (manual or Playwright), at 1440×900 and 390×844:
 
