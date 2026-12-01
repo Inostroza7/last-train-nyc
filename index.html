@@ -1926,7 +1926,9 @@ kbd { display: inline-block; font: 700 10px var(--mono); border: 1px solid #ffff
     U_PER_PX: 0.5, LANE_TWEEN: 18, JUMP_S: 0.6, JUMP_H: 2.15, BAG_H: 0.8,
     TURN_WINDOW_S: 1.15, TURN_S: 0.55,
     KNOCK_S: 0.4, KNOCK_SPEED: 0.35,
-    SPEED_RAMP: 0.025, SPEED_MAX: 1.7, // run gets faster: +2.5 % per second, capped at 1.7x
+    // Run gets faster: +2.5 % per second, capped at 1.52x, where the shortest street (92 px)
+    // still keeps its signs up for 3 s.
+    SPEED_RAMP: 0.025, SPEED_MAX: 1.52,
     // Short blocks: obstacles start after the turn (0.55 s) plus 0.7 s to react, and are passed
     // before the 1.15 s turn window opens. 2.65 s in all, so the shortest edge (92 px) fits at top speed.
     SHORT_AFTER_S: 1.25, SHORT_BEFORE_S: 1.4,
@@ -2114,6 +2116,13 @@ kbd { display: inline-block; font: 700 10px var(--mono); border: 1px solid #ffff
     const s = run.segment;
     if (!s) return { from: run.path[0], to: null, t: 0 };
     return { from: s.from, to: s.to, t: Math.min(1, Math.max(0, (run.dist - s.startDist) / s.len)) };
+  };
+
+  // Exit signs are up: the 3D boards, the HUD exit bar and the minimap exits all read this.
+  // They stay up through the turn animation, so a short block is readable from its first metre.
+  LT.signsUp = function (run) {
+    const J = run.junction;
+    return run.status === 'running' && !J.isGoal && run.dist >= J.signsFrom;
   };
 
   LT.canTurn = function (run) {
@@ -2378,7 +2387,7 @@ kbd { display: inline-block; font: 700 10px var(--mono); border: 1px solid #ffff
       const J = run.junction;
       exitLayer.replaceChildren();
       const exitIds = new Set();
-      if (J && run.status === 'running' && run.dist >= J.signsFrom) {
+      if (LT.signsUp(run)) {
         const N = P(J.node);
         for (const e of J.exits) {
           const T = P(e.to);
@@ -2774,7 +2783,7 @@ kbd { display: inline-block; font: 700 10px var(--mono); border: 1px solid #ffff
       }
       for (const k in pools) for (let i = used[k]; i < pools[k].length; i++) pools[k][i].visible = false;
 
-      const showGate = upcoming && !turn && d >= J.signsFrom && run.status === 'running';
+      const showGate = root.LT.signsUp(run);
       lanes.forEach((L, i) => {
         const lane = i - 1;
         L.grp.visible = !!showGate;
@@ -2876,7 +2885,7 @@ kbd { display: inline-block; font: 700 10px var(--mono); border: 1px solid #ffff
   });
   T('clockFor', (LT, json) => {
     const g = LT.buildGraph(json);
-    eq(LT.clockFor(g, '1', '3'), 41); eq(LT.clockFor(g, '6', '3'), 30);
+    eq(LT.clockFor(g, '1', '3'), 42); eq(LT.clockFor(g, '6', '3'), 30);
   });
   T('buildGraph rejects diagonal edge', (LT, json) => {
     const bad = JSON.parse(JSON.stringify(json)); bad.nodes[0].y += 10;
@@ -3136,9 +3145,28 @@ kbd { display: inline-block; font: 700 10px var(--mono); border: 1px solid #ffff
       eq(run.status, 'won', 'autopilot from ' + s);
     }
   });
-  T('network: >= 3 s to read every sign', (LT, json, net) => {
+  T('network: every street takes >= 3 s even at top speed', (LT, json, net) => {
+    const C = LT.CFG, g = LT.buildGraph(net);
+    for (const e of g.edges) {
+      const s = e.px / (C.PX_PER_S * C.SPEED_MAX);
+      ok(s >= 3, 'edge ' + e.key + ' takes ' + s.toFixed(2) + ' s');
+    }
+  });
+  T('network: signs are up >= 3 s before every crossing', (LT, json, net) => {
     const g = LT.buildGraph(net);
-    for (const e of g.edges) ok(e.px / LT.CFG.PX_PER_S >= 3.4, 'edge ' + e.key + ' too short');
+    for (const s of LT.eligibleStarts(g, '3')) {
+      const run = LT.createRun(g, { start: s, obstacles: false });
+      let J = null, upAt = null;
+      for (let t = 0; t < 90 && run.status === 'running'; t += DT) {
+        for (const e of LT.step(run, DT, autopilot(LT, run))) if (e.type === 'pass') {
+          const read = upAt === null ? 0 : run.elapsed - upAt;
+          ok(read >= 3, 'start ' + s + ': signs at ' + e.from + ' up ' + read.toFixed(2) + ' s');
+        }
+        if (run.junction !== J) { J = run.junction; upAt = null; }
+        if (upAt === null && LT.signsUp(run)) upAt = run.elapsed;
+      }
+      eq(run.status, 'won', 'start ' + s);
+    }
   });
   T('network: the clock route only takes exits the game offers', (LT, json, net) => {
     const g = LT.buildGraph(net);
@@ -3286,7 +3314,7 @@ kbd { display: inline-block; font: 700 10px var(--mono); border: 1px solid #ffff
     $('seg').textContent = run.blocked ? `At ${name(J.node)} · Turn to continue`
       : s ? `${name(s.from)} → ${name(s.to)}` : `At ${name(run.path[0])}`;
     $('banner').hidden = !run.banner;
-    const show = run.status === 'running' && !run.turn && !J.isGoal && run.dist >= J.signsFrom;
+    const show = LT.signsUp(run);
     const ready = LT.canTurn(run);
     const turns = J.exits.filter(e => e.open && e.lane !== 0);
     const queued = turns.find(e => e.lane === J.turnLane);

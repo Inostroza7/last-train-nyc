@@ -63,7 +63,7 @@
   });
   T('clockFor', (LT, json) => {
     const g = LT.buildGraph(json);
-    eq(LT.clockFor(g, '1', '3'), 41); eq(LT.clockFor(g, '6', '3'), 30);
+    eq(LT.clockFor(g, '1', '3'), 42); eq(LT.clockFor(g, '6', '3'), 30);
   });
   T('buildGraph rejects diagonal edge', (LT, json) => {
     const bad = JSON.parse(JSON.stringify(json)); bad.nodes[0].y += 10;
@@ -323,9 +323,28 @@
       eq(run.status, 'won', 'autopilot from ' + s);
     }
   });
-  T('network: >= 3 s to read every sign', (LT, json, net) => {
+  T('network: every street takes >= 3 s even at top speed', (LT, json, net) => {
+    const C = LT.CFG, g = LT.buildGraph(net);
+    for (const e of g.edges) {
+      const s = e.px / (C.PX_PER_S * C.SPEED_MAX);
+      ok(s >= 3, 'edge ' + e.key + ' takes ' + s.toFixed(2) + ' s');
+    }
+  });
+  T('network: signs are up >= 3 s before every crossing', (LT, json, net) => {
     const g = LT.buildGraph(net);
-    for (const e of g.edges) ok(e.px / LT.CFG.PX_PER_S >= 3.4, 'edge ' + e.key + ' too short');
+    for (const s of LT.eligibleStarts(g, '3')) {
+      const run = LT.createRun(g, { start: s, obstacles: false });
+      let J = null, upAt = null;
+      for (let t = 0; t < 90 && run.status === 'running'; t += DT) {
+        for (const e of LT.step(run, DT, autopilot(LT, run))) if (e.type === 'pass') {
+          const read = upAt === null ? 0 : run.elapsed - upAt;
+          ok(read >= 3, 'start ' + s + ': signs at ' + e.from + ' up ' + read.toFixed(2) + ' s');
+        }
+        if (run.junction !== J) { J = run.junction; upAt = null; }
+        if (upAt === null && LT.signsUp(run)) upAt = run.elapsed;
+      }
+      eq(run.status, 'won', 'start ' + s);
+    }
   });
   T('network: the clock route only takes exits the game offers', (LT, json, net) => {
     const g = LT.buildGraph(net);
