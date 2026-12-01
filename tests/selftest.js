@@ -204,7 +204,7 @@
   T('runProgress follows segment', (LT, json) => {
     const g = LT.buildGraph(json);
     const run = LT.createRun(g, { start: '1', obstacles: false });
-    eq(LT.runProgress(run), { from: '1', to: null, t: 0 });
+    eq(LT.runProgress(run), { from: '1', to: null, t: 0, lead: 1 });
     let p = null;
     for (let t = 0; t < 30 && !p; t += DT) { LT.step(run, DT, autopilot(LT, run)); if (run.segment) p = LT.runProgress(run); }
     eq([p.from, p.to], ['1', '2']); ok(p.t >= 0 && p.t < 0.05);
@@ -549,6 +549,22 @@
       near(run.elapsed - up, LT.CFG.APPROACH_S, 2 * DT, 'start ' + s + ' signs');
       eq(closure, up, 'start ' + s + ' closure with the signs');
     }
+  });
+
+  T('run-in approaches the start station on the map', (LT, json) => {
+    const run = LT.createRun(LT.buildGraph(json), { start: '5', obstacles: false });
+    near(LT.runProgress(run).lead, 1, 1e-9, 'starts one lead-in away');
+    for (let t = 0; t < LT.CFG.RUNIN_S / 2; t += DT) LT.step(run, DT, []);
+    const mid = LT.runProgress(run).lead;
+    ok(mid > 0.2 && mid < 0.8, 'halfway in: ' + mid);
+    for (let t = 0; t < LT.CFG.RUNIN_S; t += DT) LT.step(run, DT, []);
+    eq(LT.runProgress(run).lead, 0, 'arrived at the start station');
+  });
+  T('no tunnelling through a bag at a slow frame rate', (LT, json) => {
+    const run = LT.createRun(LT.buildGraph(json), { start: '5' });
+    run.elapsed = 60; // already at top speed
+    for (let t = 0; t < 3; t += 0.05) LT.step(run, 0.05, []);
+    eq(run.lossReason, 'hit', 'centre-lane tutorial bag must be hit even at 20 fps');
   });
 
   root.__LT_T = { T, eq, ok, near, firstClosure, autopilot, simulate, dodger };

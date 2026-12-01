@@ -5,13 +5,14 @@
   const LANE_W = 1.6, FAR = 95, TILE = 10;
   const C = { yellow: 0xFFD34F };
 
+  const BASE_FOV = 55;
   root.createScene = function (canvas, g) {
     const T = root.THREE, A = root.LTArt;
     const renderer = new T.WebGLRenderer({ canvas, antialias: true });
     renderer.setPixelRatio(Math.min(root.devicePixelRatio || 1, 2));
     const scene = new T.Scene();
     scene.fog = new T.Fog(0x996876, 30, FAR);
-    const camera = new T.PerspectiveCamera(55, 16 / 9, 0.1, 280);
+    const camera = new T.PerspectiveCamera(BASE_FOV, 16 / 9, 0.1, 280);
     camera.position.set(0, 3.45, 6.6);
     camera.lookAt(0, 1.45, -12);
 
@@ -266,6 +267,10 @@
 
     function render(run) {
       const d = run ? run.dist : 0, t = run ? run.elapsed : 0;
+      // Widen the lens as the run speeds up so speed reads on screen.
+      const rush = run && run.baseSpeed ? Math.min(1, Math.max(0, (run.speed / run.baseSpeed - 1) / 0.7)) : 0;
+      const fov = BASE_FOV + 10 * rush;
+      if (Math.abs(camera.fov - fov) > 0.05) { camera.fov = fov; camera.updateProjectionMatrix(); }
       setTime(run && run.clock ? Math.min(1, Math.max(0, 1 - run.timeLeft / run.clock)) : 0, run?.heading || 'N');
       const J = run && run.junction, seg = run && run.segment;
       const upcoming = J && !J.isGoal;

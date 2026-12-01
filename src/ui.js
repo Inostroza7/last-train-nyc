@@ -111,7 +111,7 @@
     $('clock').classList.toggle('low', run.timeLeft < 10);
     const s = run.segment, J = run.junction;
     $('seg').textContent = run.blocked ? `At ${name(J.node)} · Turn to continue`
-      : s ? `${name(s.from)} → ${name(s.to)}` : `At ${name(run.path[0])}`;
+      : s ? `${name(s.from)} → ${name(s.to)}` : `Heading to ${name(run.path[0])}`;
     $('banner').hidden = !run.banner;
     const show = LT.signsUp(run);
     const ready = LT.canTurn(run);

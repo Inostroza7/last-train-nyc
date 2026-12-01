@@ -5,7 +5,7 @@
   LT.GOAL = '3';
   LT.CFG = {
     PX_PER_S: 20, RUNIN_S: 10, SLACK_S: 8, APPROACH_S: 3.5, GATE_CLEAR_S: 1.5,
-    U_PER_PX: 0.5, LANE_TWEEN: 18, JUMP_S: 0.6, JUMP_H: 2.15, BAG_H: 0.8,
+    U_PER_PX: 0.85, LANE_TWEEN: 18, JUMP_S: 0.6, JUMP_H: 2.15, BAG_H: 0.8,
     RUNNER_H: 1.6, SLIDE_S: 0.7, SLIDE_H: 0.8, // a slide halves the runner's height for 0.7 s
     TOKEN_S: 2, // a clock token adds this much time
     TURN_WINDOW_S: 1.15, TURN_S: 0.55,
@@ -216,7 +216,8 @@
 
   LT.runProgress = function (run) {
     const s = run.segment;
-    if (!s) return { from: run.path[0], to: null, t: 0 };
+    // Run-in: approaching the start station; `lead` is the share of the lead-in still ahead (1 -> 0).
+    if (!s) return { from: run.path[0], to: null, t: 0, lead: Math.max(0, 1 - run.dist / run.junction.gateDist) };
     return { from: s.from, to: s.to, t: Math.min(1, Math.max(0, (run.dist - s.startDist) / s.len)) };
   };
 

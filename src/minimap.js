@@ -54,6 +54,9 @@
     const goalTag = el('text', { 'text-anchor': 'middle', class: 'mm-goal-tag' }, labelLayer);
     goalTag.textContent = 'GOAL';
 
+    const LEAD_PX = 70, HEADING_VEC = { N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0] };
+    const leadIn = el('path', { class: 'mm-leadin', fill: 'none' }, world);
+    world.insertBefore(leadIn, world.firstChild);
     const marker = el('g', { class: 'mm-marker' }, svg);
     el('circle', { r: 16, class: 'mm-ring' }, marker);
     el('path', { d: 'M0 -15 L11 11 L0 5 L-11 11 Z', class: 'mm-arrow' }, marker);
@@ -99,7 +102,14 @@
       // Marker position in map space.
       const pr = LT.runProgress(run);
       const A = P(pr.from), B = pr.to ? P(pr.to) : A;
-      const mx = A.x + (B.x - A.x) * pr.t, my = A.y + (B.y - A.y) * pr.t;
+      let mx = A.x + (B.x - A.x) * pr.t, my = A.y + (B.y - A.y) * pr.t;
+      // Run-in: the marker comes in along a lead-in street behind the start station.
+      const hv = HEADING_VEC[run.heading];
+      leadIn.style.display = pr.to ? 'none' : '';
+      if (!pr.to) {
+        leadIn.setAttribute('d', `M${A.x - hv[0] * LEAD_PX} ${A.y - hv[1] * LEAD_PX} L${A.x} ${A.y}`);
+        mx -= hv[0] * LEAD_PX * (pr.lead || 0); my -= hv[1] * LEAD_PX * (pr.lead || 0);
+      }
 
       // Fit the marker, the next crossing, its exits and the goal, easing between fits.
       const J = run.junction;

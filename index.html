@@ -212,6 +212,32 @@ kbd { display: inline-block; font: 700 10px var(--mono); border: 1px solid #ffff
   @keyframes bonus-fade { 0%, 70% { opacity: 1; transform: translateY(-50%); } 100% { opacity: 0; transform: translateY(-50%); } }
 }
 
+.mm-leadin { stroke: #F4EBD5; stroke-width: 5; stroke-dasharray: 8 7; opacity: .55; stroke-linecap: round; }
+
+/* Desktop: full-screen scene with a game-style HUD instead of a sidebar. */
+@media (min-width: 801px) and (orientation: landscape) and (min-height: 561px) {
+  .game { display: block; position: relative; }
+  .stage { position: absolute; inset: 0; }
+  .route-panel {
+    position: absolute; top: 16px; right: 16px; z-index: 3;
+    width: clamp(240px, 21vw, 320px); max-height: calc(100dvh - 32px);
+    padding: 10px; gap: 8px; overflow: visible;
+    background: #111824cc; border: 1px solid var(--line); border-radius: 14px;
+    pointer-events: none;
+  }
+  .panel-header { display: none; }
+  .map { border: 0; border-radius: 10px; }
+  .map svg { background: #111927d9; }
+  .route-details { padding: 6px 8px; gap: 8px; border: 0; }
+  .route-details > div + div { padding-top: 8px; }
+  .seg, .route-details strong { font-size: 15px; }
+  .credit {
+    position: fixed; left: 16px; bottom: 10px; max-width: 46vw; margin: 0;
+    font-size: 10.5px; opacity: .72; text-shadow: 0 1px 2px #000a;
+  }
+  .pause { right: auto; left: 16px; }
+}
+
 </style>
 </head>
 <body>
@@ -2025,7 +2051,7 @@ kbd { display: inline-block; font: 700 10px var(--mono); border: 1px solid #ffff
   LT.GOAL = '3';
   LT.CFG = {
     PX_PER_S: 20, RUNIN_S: 10, SLACK_S: 8, APPROACH_S: 3.5, GATE_CLEAR_S: 1.5,
-    U_PER_PX: 0.5, LANE_TWEEN: 18, JUMP_S: 0.6, JUMP_H: 2.15, BAG_H: 0.8,
+    U_PER_PX: 0.85, LANE_TWEEN: 18, JUMP_S: 0.6, JUMP_H: 2.15, BAG_H: 0.8,
     RUNNER_H: 1.6, SLIDE_S: 0.7, SLIDE_H: 0.8, // a slide halves the runner's height for 0.7 s
     TOKEN_S: 2, // a clock token adds this much time
     TURN_WINDOW_S: 1.15, TURN_S: 0.55,
@@ -2236,7 +2262,8 @@ kbd { display: inline-block; font: 700 10px var(--mono); border: 1px solid #ffff
 
   LT.runProgress = function (run) {
     const s = run.segment;
-    if (!s) return { from: run.path[0], to: null, t: 0 };
+    // Run-in: approaching the start station; `lead` is the share of the lead-in still ahead (1 -> 0).
+    if (!s) return { from: run.path[0], to: null, t: 0, lead: Math.max(0, 1 - run.dist / run.junction.gateDist) };
     return { from: s.from, to: s.to, t: Math.min(1, Math.max(0, (run.dist - s.startDist) / s.len)) };
   };
 
@@ -2480,6 +2507,9 @@ kbd { display: inline-block; font: 700 10px var(--mono); border: 1px solid #ffff
     const goalTag = el('text', { 'text-anchor': 'middle', class: 'mm-goal-tag' }, labelLayer);
     goalTag.textContent = 'GOAL';
 
+    const LEAD_PX = 70, HEADING_VEC = { N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0] };
+    const leadIn = el('path', { class: 'mm-leadin', fill: 'none' }, world);
+    world.insertBefore(leadIn, world.firstChild);
     const marker = el('g', { class: 'mm-marker' }, svg);
     el('circle', { r: 16, class: 'mm-ring' }, marker);
     el('path', { d: 'M0 -15 L11 11 L0 5 L-11 11 Z', class: 'mm-arrow' }, marker);
@@ -2525,7 +2555,14 @@ kbd { display: inline-block; font: 700 10px var(--mono); border: 1px solid #ffff
       // Marker position in map space.
       const pr = LT.runProgress(run);
       const A = P(pr.from), B = pr.to ? P(pr.to) : A;
-      const mx = A.x + (B.x - A.x) * pr.t, my = A.y + (B.y - A.y) * pr.t;
+      let mx = A.x + (B.x - A.x) * pr.t, my = A.y + (B.y - A.y) * pr.t;
+      // Run-in: the marker comes in along a lead-in street behind the start station.
+      const hv = HEADING_VEC[run.heading];
+      leadIn.style.display = pr.to ? 'none' : '';
+      if (!pr.to) {
+        leadIn.setAttribute('d', `M${A.x - hv[0] * LEAD_PX} ${A.y - hv[1] * LEAD_PX} L${A.x} ${A.y}`);
+        mx -= hv[0] * LEAD_PX * (pr.lead || 0); my -= hv[1] * LEAD_PX * (pr.lead || 0);
+      }
 
       // Fit the marker, the next crossing, its exits and the goal, easing between fits.
       const J = run.junction;
@@ -2636,13 +2673,14 @@ kbd { display: inline-block; font: 700 10px var(--mono); border: 1px solid #ffff
   const LANE_W = 1.6, FAR = 95, TILE = 10;
   const C = { yellow: 0xFFD34F };
 
+  const BASE_FOV = 55;
   root.createScene = function (canvas, g) {
     const T = root.THREE, A = root.LTArt;
     const renderer = new T.WebGLRenderer({ canvas, antialias: true });
     renderer.setPixelRatio(Math.min(root.devicePixelRatio || 1, 2));
     const scene = new T.Scene();
     scene.fog = new T.Fog(0x996876, 30, FAR);
-    const camera = new T.PerspectiveCamera(55, 16 / 9, 0.1, 280);
+    const camera = new T.PerspectiveCamera(BASE_FOV, 16 / 9, 0.1, 280);
     camera.position.set(0, 3.45, 6.6);
     camera.lookAt(0, 1.45, -12);
 
@@ -2897,6 +2935,10 @@ kbd { display: inline-block; font: 700 10px var(--mono); border: 1px solid #ffff
 
     function render(run) {
       const d = run ? run.dist : 0, t = run ? run.elapsed : 0;
+      // Widen the lens as the run speeds up so speed reads on screen.
+      const rush = run && run.baseSpeed ? Math.min(1, Math.max(0, (run.speed / run.baseSpeed - 1) / 0.7)) : 0;
+      const fov = BASE_FOV + 10 * rush;
+      if (Math.abs(camera.fov - fov) > 0.05) { camera.fov = fov; camera.updateProjectionMatrix(); }
       setTime(run && run.clock ? Math.min(1, Math.max(0, 1 - run.timeLeft / run.clock)) : 0, run?.heading || 'N');
       const J = run && run.junction, seg = run && run.segment;
       const upcoming = J && !J.isGoal;
@@ -3231,7 +3273,7 @@ kbd { display: inline-block; font: 700 10px var(--mono); border: 1px solid #ffff
   T('runProgress follows segment', (LT, json) => {
     const g = LT.buildGraph(json);
     const run = LT.createRun(g, { start: '1', obstacles: false });
-    eq(LT.runProgress(run), { from: '1', to: null, t: 0 });
+    eq(LT.runProgress(run), { from: '1', to: null, t: 0, lead: 1 });
     let p = null;
     for (let t = 0; t < 30 && !p; t += DT) { LT.step(run, DT, autopilot(LT, run)); if (run.segment) p = LT.runProgress(run); }
     eq([p.from, p.to], ['1', '2']); ok(p.t >= 0 && p.t < 0.05);
@@ -3578,6 +3620,22 @@ kbd { display: inline-block; font: 700 10px var(--mono); border: 1px solid #ffff
     }
   });
 
+  T('run-in approaches the start station on the map', (LT, json) => {
+    const run = LT.createRun(LT.buildGraph(json), { start: '5', obstacles: false });
+    near(LT.runProgress(run).lead, 1, 1e-9, 'starts one lead-in away');
+    for (let t = 0; t < LT.CFG.RUNIN_S / 2; t += DT) LT.step(run, DT, []);
+    const mid = LT.runProgress(run).lead;
+    ok(mid > 0.2 && mid < 0.8, 'halfway in: ' + mid);
+    for (let t = 0; t < LT.CFG.RUNIN_S; t += DT) LT.step(run, DT, []);
+    eq(LT.runProgress(run).lead, 0, 'arrived at the start station');
+  });
+  T('no tunnelling through a bag at a slow frame rate', (LT, json) => {
+    const run = LT.createRun(LT.buildGraph(json), { start: '5' });
+    run.elapsed = 60; // already at top speed
+    for (let t = 0; t < 3; t += 0.05) LT.step(run, 0.05, []);
+    eq(run.lossReason, 'hit', 'centre-lane tutorial bag must be hit even at 20 fps');
+  });
+
   root.__LT_T = { T, eq, ok, near, firstClosure, autopilot, simulate, dodger };
   if (typeof module !== 'undefined' && module.exports) module.exports = LT_TESTS; else root.LT_TESTS = LT_TESTS;
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -3697,7 +3755,7 @@ kbd { display: inline-block; font: 700 10px var(--mono); border: 1px solid #ffff
     $('clock').classList.toggle('low', run.timeLeft < 10);
     const s = run.segment, J = run.junction;
     $('seg').textContent = run.blocked ? `At ${name(J.node)} · Turn to continue`
-      : s ? `${name(s.from)} → ${name(s.to)}` : `At ${name(run.path[0])}`;
+      : s ? `${name(s.from)} → ${name(s.to)}` : `Heading to ${name(run.path[0])}`;
     $('banner').hidden = !run.banner;
     const show = LT.signsUp(run);
     const ready = LT.canTurn(run);
