@@ -273,7 +273,9 @@
       const entryArm = seg?.entrySide === -1 ? LEFT : seg?.entrySide === 1 ? RIGHT : BACK;
       const lastLayout = seg ? layoutFor(seg.from, run.heading, entryArm) : null;
       const streetStart = lastLayout && lastLayout[BACK] === undefined ? seg.startDist + HALF_CROSS : -Infinity;
-      const streetEnd = nextLayout && nextLayout[FRONT] === undefined ? J.gateDist - HALF_CROSS : Infinity;
+      // The street (and its building walls) ends at Grand Central's steps on the last segment.
+      const streetEnd = J?.isGoal ? J.gateDist
+        : nextLayout && nextLayout[FRONT] === undefined ? J.gateDist - HALF_CROSS : Infinity;
       const gates = [];
       if (seg) gates.push(seg.startDist);
       if (upcoming) gates.push(J.gateDist);
