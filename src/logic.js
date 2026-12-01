@@ -4,7 +4,7 @@
   const LT = {};
   LT.GOAL = '3';
   LT.CFG = {
-    PX_PER_S: 20, RUNIN_S: 8, SLACK_S: 8, APPROACH_S: 3.5, CLOSE_LEAD_S: 3.5, GATE_CLEAR_S: 1.5,
+    PX_PER_S: 20, RUNIN_S: 8, SLACK_S: 8, APPROACH_S: 3.5, GATE_CLEAR_S: 1.5,
     U_PER_PX: 0.5, LANE_TWEEN: 18, JUMP_S: 0.6, JUMP_H: 2.15, BAG_H: 0.8,
     TURN_WINDOW_S: 1.15, TURN_S: 0.55,
     KNOCK_S: 0.4, KNOCK_SPEED: 0.35,
@@ -278,7 +278,8 @@
     run.dist += v * dt;
 
     const J = run.junction;
-    if (J.isClosureFork && !run.closureDone && J.gateDist - run.dist <= C.CLOSE_LEAD_S * run.speed) {
+    // The Service change lands as the fork's signs go up, so they never show the closed exit as open.
+    if (J.isClosureFork && !run.closureDone && run.dist >= J.signsFrom) {
       run.closed.add(J.closureKey); run.closureDone = true; run.banner = 'Service change';
       J.exits = LT.usefulExits(run.g, J.node, J.prev, run.closed, run.goal, run.heading);
       run.obstacles = run.obstacles.filter(o => !(o.z > run.dist && o.z <= J.gateDist));
