@@ -63,7 +63,7 @@
   });
   T('clockFor', (LT, json) => {
     const g = LT.buildGraph(json);
-    eq(LT.clockFor(g, '1', '3'), 42); eq(LT.clockFor(g, '6', '3'), 30);
+    eq(LT.clockFor(g, '1', '3'), 43); eq(LT.clockFor(g, '6', '3'), 31);
   });
   T('buildGraph rejects diagonal edge', (LT, json) => {
     const bad = JSON.parse(JSON.stringify(json)); bad.nodes[0].y += 10;
@@ -222,6 +222,7 @@
     const ahead = run.obstacles.filter(o => !o.hit && !o.passed && o.z > run.dist && o.z - run.dist < 0.9 * run.speed);
     const row = ahead.length ? ahead.filter(o => o.z === Math.min(...ahead.map(a => a.z))) : [];
     const mine = row.find(o => o.lane === run.lane);
+    if (mine && mine.type === 'scaffold') return mine.z - run.dist < 0.3 * run.speed && run.slideT <= 0 && run.y === 0 ? ['duck'] : [];
     if (mine && mine.type !== 'bag') {
       const free = [-1, 0, 1].filter(l => !row.some(o => o.lane === l && o.type !== 'bag'));
       const tgt = free.sort((a, b) => Math.abs(a - run.lane) - Math.abs(b - run.lane))[0];
@@ -281,6 +282,107 @@
       const dodged = runVehicle(LT, json, type, 'left', 0.6);
       eq(dodged.run.hits, 0, type); ok(dodged.vehicle.passed, type);
     }
+  });
+  T('ducking slides under scaffolding', (LT, json) => {
+    const { run, vehicle } = runVehicle(LT, json, 'scaffold', 'duck', 0.3);
+    eq(run.hits, 0); ok(vehicle.passed); eq(run.dodged, 1);
+  });
+  T('scaffolding stops a standing or jumping runner', (LT, json) => {
+    for (const action of ['none', 'jump']) {
+      const { run, vehicle } = runVehicle(LT, json, 'scaffold', action, LT.CFG.JUMP_S / 2);
+      eq(run.lossReason, 'hit', action); ok(vehicle.hit, action);
+    }
+    const dodged = runVehicle(LT, json, 'scaffold', 'left', 0.6);
+    eq(dodged.run.hits, 0, 'lane change');
+  });
+  T('sliding does not get under a bag or a car', (LT, json) => {
+    for (const type of ['bag', 'car']) {
+      const { run } = runVehicle(LT, json, type, 'duck', 0.3);
+      eq(run.lossReason, 'hit', type);
+    }
+  });
+  T('a slide lasts SLIDE_S, a jump ends it, and ducking mid-air slides on landing', (LT, json) => {
+    const g = LT.buildGraph(json);
+    let run = LT.createRun(g, { start: '5', obstacles: false });
+    eq(LT.step(run, DT, ['duck']).map(e => e.type), ['duck']);
+    ok(run.slideT > 0 && run.y === 0, 'sliding');
+    eq(LT.step(run, DT, ['duck']).filter(e => e.type === 'duck').length, 0, 'no second slide');
+    for (let t = 0; t < LT.CFG.SLIDE_S; t += DT) LT.step(run, DT, []);
+    eq(run.slideT, 0, 'slide over');
+    LT.step(run, DT, ['duck']); LT.step(run, DT, ['jump']);
+    ok(run.slideT === 0 && run.jt >= 0, 'jump ends the slide');
+    run = LT.createRun(g, { start: '5', obstacles: false });
+    LT.step(run, DT, ['jump']);
+    for (let t = 0; t < 0.2; t += DT) LT.step(run, DT, []);
+    LT.step(run, DT, ['duck']);
+    ok(run.y > 0 && run.slideT === 0, 'still airborne, no slide yet');
+    let slid = false;
+    for (let t = 0; t < LT.CFG.JUMP_S && !slid; t += DT) slid = LT.step(run, DT, []).some(e => e.type === 'duck');
+    ok(slid && run.y === 0 && run.slideT > 0, 'slides on landing');
+  });
+  T('the tutorial teaches a duck between the bag and the car', (LT, json) => {
+    const tut = LT.tutorialObstacles(10);
+    eq(tut.map(o => o.type), ['bag', 'scaffold', 'car']);
+    ok(tut.every(o => o.lane === 0), 'all in the centre lane');
+    const g = LT.buildGraph(json);
+    let clear = 0;
+    for (let f = 0; f < 400; f++) {
+      const run = LT.createRun(g, { start: '5', obstacles: false });
+      const sc = LT.tutorialObstacles(run.speed).find(o => o.type === 'scaffold');
+      run.obstacles = [sc];
+      for (let i = 0; i < 500 && run.status === 'running' && !sc.passed; i++) LT.step(run, DT, i === f ? ['duck'] : []);
+      if (sc.passed) clear++;
+    }
+    ok(clear * DT >= 0.4, 'duck window ' + Math.round(clear * DT * 1000) + ' ms');
+  });
+  // A run with one clock token at z = 20 and no obstacles; `act(run)` steers.
+  function runToken(LT, json, token, act) {
+    const run = LT.createRun(LT.buildGraph(json), { start: '5', obstacles: false });
+    run.tokens = [Object.assign({ z: 20, lane: 0, air: false, taken: false }, token)];
+    const events = [];
+    for (let i = 0; i < 180 && run.dist < 24; i++) for (const e of LT.step(run, DT, act ? act(run) : [])) events.push(e);
+    return { run, events };
+  }
+  T('a clock token adds TOKEN_S, once', (LT, json) => {
+    const { run, events } = runToken(LT, json, {});
+    eq(events.filter(e => e.type === 'token').length, 1); eq(run.tokensTaken, 1); ok(run.tokens[0].taken);
+    near(run.timeLeft, run.clock - run.elapsed + LT.CFG.TOKEN_S, 1e-9, 'clock gained TOKEN_S');
+  });
+  T('air tokens need a jump; tokens in another lane are missed', (LT, json) => {
+    eq(runToken(LT, json, { air: true }).run.tokensTaken, 0, 'air token, no jump');
+    const jump = r => (!r.jumped && 20 - r.dist <= r.speed * LT.CFG.JUMP_S / 2 ? (r.jumped = true, ['jump']) : []);
+    eq(runToken(LT, json, { air: true }, jump).run.tokensTaken, 1, 'air token, jumped');
+    eq(runToken(LT, json, { air: false }, jump).run.tokensTaken, 0, 'ground token, jumped over it');
+    eq(runToken(LT, json, { lane: 1 }).run.tokensTaken, 0, 'other lane');
+  });
+  T('the run-in has a clock between the bag and the scaffolding', (LT, json) => {
+    const run = LT.createRun(LT.buildGraph(json), { start: '5' });
+    const tut = run.obstacles, tok = run.tokens;
+    eq(tok.length, 1); eq([tok[0].lane, tok[0].air], [0, false]);
+    ok(tok[0].z > tut[0].z && tok[0].z < tut[1].z, 'between the bag and the scaffolding');
+  });
+  T('network: clocks sit in a free lane or over a bag, on obstacle rows', (LT, json, net) => {
+    const g = LT.buildGraph(net);
+    let tokens = 0, runs = 0;
+    for (let seed = 1; seed <= 10; seed++) for (const s of LT.eligibleStarts(g, '3')) {
+      const run = LT.createRun(g, { start: s, rng: LT.mulberry32(seed) });
+      for (let t = 0; t < 90 && run.status === 'running'; t += DT) LT.step(run, DT, dodger(LT, run));
+      runs++; tokens += run.tokens.length - 1;
+      for (const k of run.tokens.slice(1)) {
+        const row = run.obstacles.filter(o => o.z === k.z), at = ' seed ' + seed + ' start ' + s;
+        ok(row.length, 'token off an obstacle row' + at);
+        if (k.air) ok(row.some(o => o.lane === k.lane && o.type === 'bag'), 'air token not over a bag' + at);
+        else ok(!row.some(o => o.lane === k.lane), 'ground token inside an obstacle' + at);
+      }
+    }
+    ok(tokens / runs >= 2, 'clocks per run: ' + (tokens / runs).toFixed(1));
+  });
+  T('score: 100 per second left plus 25 per obstacle dodged, only for a win', (LT, json) => {
+    const run = LT.createRun(LT.buildGraph(json), { start: '5', obstacles: false });
+    run.timeLeft = 8.26; run.dodged = 7;
+    eq(LT.score(run), 0, 'not won yet');
+    run.status = 'won';
+    eq(LT.score(run), 826 + 175);
   });
   T('dodge left and right', (LT, json) => {
     for (const k of ['left', 'right']) {
@@ -432,6 +534,21 @@
     const v0 = LT.CFG.PX_PER_S * LT.CFG.U_PER_PX;
     let d = 0, t = 0; while (d < 400) { d += v0 * Math.min(LT.CFG.SPEED_MAX, 1 + LT.CFG.SPEED_RAMP * t) * 0.001; t += 0.001; }
     near(LT.travelTime(400), t, 0.01);
+    for (const u of [50, 300, 900]) near(LT.rampDist(LT.travelTime(u)), u, 1e-6, 'rampDist inverts travelTime at ' + u);
+  });
+  T('the run-in signs and Service change go up 3.5 s before the start crossing', (LT, json, net) => {
+    const g = LT.buildGraph(net);
+    for (const s of LT.eligibleStarts(g, '3')) {
+      const run = LT.createRun(g, { start: s, obstacles: false });
+      let up = null, closure = null;
+      while (!run.segment && run.status === 'running') {
+        const ev = LT.step(run, DT, autopilot(LT, run));
+        if (up === null && LT.signsUp(run)) up = run.elapsed;
+        if (ev.some(e => e.type === 'closure')) closure = run.elapsed;
+      }
+      near(run.elapsed - up, LT.CFG.APPROACH_S, 2 * DT, 'start ' + s + ' signs');
+      eq(closure, up, 'start ' + s + ' closure with the signs');
+    }
   });
 
   root.__LT_T = { T, eq, ok, near, firstClosure, autopilot, simulate, dodger };

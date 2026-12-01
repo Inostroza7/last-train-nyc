@@ -2,7 +2,7 @@
 
 Catch the last train at Grand Central.
 
-Last Train NYC is a three-lane street runner set in New York as night falls. You start at a random station and race the clock to Grand Central. On the way you dodge and jump bags, taxis and food trucks, and at every intersection you read the subway map to pick your turn. Each run closes one street with a service change, so the obvious route is never the whole story.
+Last Train NYC is a three-lane street runner set in New York as night falls. You start at a random station and race the clock to Grand Central. On the way you dodge and jump bags, taxis and food trucks, duck under scaffolding, and grab clocks for +2 s. At every intersection you read the subway map to pick your turn. Each run closes one street with a service change, so the obvious route is never the whole story. A win scores points, and the best score of the day stays on screen for the next player to beat.
 
 Built for AI Dev NYC Game Night (DeepLearning.AI hackathon, Machine Cinema NYC track).
 
@@ -20,10 +20,11 @@ Then open <http://localhost:8000/index.html>.
 |---|---|
 | ← → or A D | Change lane; just before a crossing, choose the turn |
 | ↑, W or Space | Jump |
+| ↓ or S | Duck (slide under scaffolding) |
 | Enter or Space | Start, resume, play again |
 | Escape | Pause |
 
-On touch screens, swipe sideways to move and up to jump, or use the buttons.
+On touch screens, swipe sideways to move, up to jump and down to duck, or use the buttons.
 
 Add `?start=<id>` to force a start station; the IDs are in `maps/last-train-nyc.json`. For example, `?start=22` starts at Wall St, the longest run. Add `#selftest` to run the logic checks in the page.
 
@@ -37,7 +38,7 @@ Build `index.html` from `src/`, `maps/` and `vendor/`:
 node build.mjs
 ```
 
-Run the logic checks (expect `PASS 42/42`):
+Run the logic checks (expect `PASS 53/53`):
 
 ```bash
 node tests/run.mjs

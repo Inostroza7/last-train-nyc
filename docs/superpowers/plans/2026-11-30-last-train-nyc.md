@@ -21,7 +21,7 @@ Build `index.html` (about 765 KB, everything inlined):
 node build.mjs
 ```
 
-Run the logic checks (expect `PASS 42/42`):
+Run the logic checks (expect `PASS 53/53`):
 
 ```bash
 node tests/run.mjs
@@ -29,7 +29,7 @@ node tests/run.mjs
 
 - **Play.** Open `index.html` by double-click, or serve the folder (for example `python3 -m http.server`) and open `/index.html`.
   - `?start=<id>` forces an eligible start station.
-  - `#selftest` runs the 42 checks in the page and prints `SELFTEST PASS 42/42`.
+  - `#selftest` runs the 53 checks in the page and prints `SELFTEST PASS 53/53`.
 - **After editing** `src/`, `tests/` or `maps/`, run `node build.mjs`. `index.html` is generated and committed, and nothing else regenerates it.
 - **CI** (`.github/workflows/ci.yml`, on pushes to `main` and on pull requests) runs `node tests/run.mjs`, rebuilds, and fails if `index.html` differs from the committed one.
 - **Deploy** as static files; `.vercelignore` keeps tool folders out of a Vercel upload.
@@ -46,18 +46,19 @@ node tests/run.mjs
 - **Controls:**
   - ←/→ and A/D move one lane, or choose the turn inside the turn window;
   - ↑, W and Space jump;
+  - ↓ and S duck (a 0.7 s slide);
   - Escape pauses;
   - Enter or Space starts, resumes and restarts;
   - key repeat is ignored;
-  - a horizontal swipe of 20 px or more moves a lane, and an upward swipe jumps;
-  - three touch buttons (←, Jump, →) appear in the mobile layout;
+  - a horizontal swipe of 20 px or more moves a lane, an upward swipe jumps and a downward swipe ducks;
+  - four touch buttons (←, Duck, Jump, →) appear in the mobile layout;
   - `dt` is clamped to 0.05 s.
 - **Fairness invariants** (each has a test):
-  - at least 3 s of signs before every crossing;
+  - at least 3 s of signs before every crossing, and exactly 3.5 s before the start crossing;
   - at least 3 s to react to the Service change, which lands as its signs go up;
   - nothing left to dodge inside the turn window;
   - at least 0.6 s to react after a turn;
-  - at least 0.2 s to time the tutorial car jump;
+  - at least 0.2 s to time the tutorial car jump, and 0.4 s to time the tutorial duck;
   - every start winnable on a drivable route.
 - **Layout** is checked at 1440×900 (the demo target) and 390×844.
 
@@ -113,16 +114,19 @@ The template loads, in order: style, network map, classic map, Three.js, art, lo
 | `closureEdge(g, node, prev, goal, heading)` | The edge to close at a fork, the first edge of the shortest route that avoids the street behind; `null` when the crossing is not a fork. |
 | `plannedRoute(g, start, goal)` | `{path, closed}`: the drivable route the clock is budgeted on. |
 | `travelTime(units)` | Seconds to cover `units` from the start of the speed ramp. |
+| `rampDist(t)` | Distance covered by run time `t` from a standstill: the inverse of `travelTime`. Times the run-in's signs. |
 | `clockFor(g, start, goal)` | The run's clock in whole seconds. |
-| `createRun(g, {start, goal = '3', rng = Math.random, obstacles = true})` | A new run. |
-| `step(run, dt, actions)` | Advances the run by `dt` with `'left'`, `'right'` and `'jump'` actions; returns events. |
+| `createRun(g, {start, goal = '3', rng = Math.random, obstacles = true})` | A new run. With obstacles, it also gets the run-in's tutorial obstacles and clock. |
+| `step(run, dt, actions)` | Advances the run by `dt` with `'left'`, `'right'`, `'jump'` and `'duck'` actions; returns events. |
 | `runProgress(run)` | `{from, to, t}` for the minimap marker; `to` is `null` during the run-in. |
 | `signsUp(run)` | Whether exit signs are up (3D boards, HUD exit bar, minimap exits). |
 | `canTurn(run)` | Whether the turn window is open (←/→ choose the turn). |
 | `turnHint(run)` | The HUD hint line, `''` when there is no turn to make. |
-| `tutorialObstacles(speed)` | The run-in bag (2 s) and car (4 s), both in the centre lane. |
-| `spawnObstacles(run, fromDist, toDist)` | Fills a block with obstacle rows (spec §7.7). |
-| `collide(run, events)` | Marks obstacles dodged or hit; a hit ends the run. |
+| `tutorialObstacles(speed)` | The run-in bag (2 s), scaffolding (3.5 s) and car (5 s), all in the centre lane. |
+| `spawnObstacles(run, fromDist, toDist)` | Fills a block with obstacle rows and their clocks (spec §7.7, §7.10). |
+| `collide(run, events)` | Marks obstacles dodged or hit, using the runner's height (standing or sliding); a hit ends the run. |
+| `collect(run, events)` | Takes the clocks the runner reaches and adds `TOKEN_S` for each. |
+| `score(run)` | `round(timeLeft × 100) + 25 × dodged` for a win, else 0. |
 | `mulberry32(seed)` | Seeded RNG for tests. |
 
 **Run state read by renderers:**
@@ -130,15 +134,18 @@ The template loads, in order: style, network map, classic map, Three.js, art, lo
 - `clock`, `timeLeft` and `elapsed`;
 - `dist`, `speed` and `baseSpeed`;
 - `lane`, `laneX` and `y` (jump height);
+- `slideT` (slide time left, 0 when standing) and `slideQueued` (a duck pressed in the air);
 - `heading`, `path` and `closed` (a Set of edge keys);
 - `junction`: `{node, prev, exits, isGoal, gateDist, signsFrom, turnLane, isClosureFork, closureKey, arrived}`;
 - `segment`: `{from, to, startDist, len, entrySide}` or `null`;
 - `turn`: `{direction, startedAt, laneX, overshoot}` or `null`;
 - `blocked`, `knockT`, `banner` (`'Service change'` or `null`);
-- `obstacles` (`[{z, lane, type, hit, passed}]`), `dodged` and `hits`.
+- `obstacles` (`[{z, lane, type, hit, passed}]`), `dodged` and `hits`;
+- `tokens` (`[{z, lane, air, taken}]`, the clocks) and `tokensTaken`.
 
 **Events from `step`:**
-- `move`, `jump`;
+- `move`, `jump`, `duck`;
+- `token {seconds}`;
 - `closure {key}`, `blocked {node}`;
 - `pass {from, to}`, `arrive {node}`;
 - `hit {obstacle}`, `win`, `lose`.
@@ -181,7 +188,18 @@ The original tasks, with what changed after each was done:
    - the turn hint only orders a turn when there is no way straight on ([#6](https://github.com/Inostroza7/last-train-nyc/pull/6)).
 8. **Tuning and acceptance.** The clock is set per run (`clockFor`). The final numbers are in spec §12.
    - **Speed:** 20 px/s at the start, ramping to 1.52× (`0d6759a` added the ramp; [#3](https://github.com/Inostroza7/last-train-nyc/pull/3) set the cap).
-   - **Clocks** run from 26 to 43 s and leave 7.6–8.5 s spare on the best route.
+   - **Clocks** run from 28 to 44 s and leave 7.6–8.3 s spare on the best route.
+
+### Later (2026-12-01)
+
+- **Service change and signs together** ([#9](https://github.com/Inostroza7/last-train-nyc/pull/9)): the closure fires as its signs go up, and `CLOSE_LEAD_S` is gone.
+- **Ducking, clocks and score:**
+  - a `duck` action and a 0.7 s slide;
+  - scaffolding, an obstacle only a slide gets under;
+  - clocks worth +2 s;
+  - `LT.score` and a best of the day in `localStorage`;
+  - the art kit's `createScaffold`, `createTimeToken` and the runner's slide pose.
+  - The run-in grew to 10 s for the new tutorial, and its signs are timed on the ramp (`rampDist`).
 
 ### Tests that pin numbers
 
@@ -189,7 +207,7 @@ If you retune `CFG` or edit the map, these checks hold exact values and will nee
 
 | Check | Pins |
 |---|---|
-| `clockFor` | Classic-map clocks: 42 s from 125 St, 30 s from 14 St. |
+| `clockFor` | Classic-map clocks: 43 s from 125 St, 31 s from 14 St. |
 | `eligible starts`, `initial heading`, `closure edge per start` | Results on the classic map. |
 | `full run per start (no obstacles)` | The routes driven on the classic map. |
 | `edge px and keys` | A classic-map route length (769 px). |
@@ -198,15 +216,18 @@ The network-map checks state invariants, not values. They should keep passing af
 
 ## Acceptance checks
 
-**Automated:** `node tests/run.mjs` and `index.html#selftest`, 42/42. The groups are listed in spec §11.
+**Automated:** `node tests/run.mjs` and `index.html#selftest`, 53/53. The groups are listed in spec §11.
 
 **In the browser** (manual or Playwright), at 1440×900 and 390×844:
 
 1. Start a run with Enter, Space or the button; the arrows work immediately.
 2. At the Service change, the red X on the minimap, the red "Closed" sign and barricade, and the "Closed" cell in the exit bar all name the same street.
 3. At a crossing with straight on open, the hint says "Keep straight, or turn … now". Pressing the arrow takes the turn; no input goes straight. Where there is no way straight on, no input blocks the runner until a turn is pressed.
-4. Jump the tutorial bag and the tutorial car; dodge a truck.
-5. Win from a few starts: the end screen lists the real path, the time left and the obstacles dodged.
+4. Run the tutorial: jump the bag, take the clock ("+2s" pops by the timer), duck under the scaffolding and jump or dodge the car; then dodge a truck.
+5. Win from a few starts: the end screen lists the real path, the time left, the obstacles dodged and the clocks taken.
+   - The first win shows "Score … · New best today!".
+   - A lower win shows "Best today …".
+   - A reload shows "Best today: …" on the start screen.
 6. Lose by crashing and by time; Try again (click, Enter or Space) gives a clean run.
 7. Hide the tab mid-run: the run pauses, and Resume continues it.
 8. The minimap labels for the current station, the goal and the exits are readable and do not overlap.
@@ -214,6 +235,6 @@ The network-map checks state invariants, not values. They should keep passing af
 
 ## Known gaps
 
-- **Not unit-tested:** the UI and the minimap. They need a real browser; the minimap was measured with a script injected into the page, which is not in the repo.
+- **Not unit-tested:** the UI (including the best-of-the-day record in `localStorage`) and the minimap. They need a real browser; they were checked with scripts injected into the page, which are not in the repo.
 - **Mobile:** minimap text is about 7 px. The longest turn hint still fits one line at 375 px.
 - **Arrival scene and audio** are not built (spec §13).

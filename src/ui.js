@@ -13,7 +13,7 @@
     <div class="stage" id="stage">
       <canvas id="scene" aria-label="New York street runner"></canvas>
       <div class="hud">
-        <div class="timer"><span>TRAIN DEPARTS IN</span><div class="clock" id="clock">00.0</div></div>
+        <div class="timer"><span>TRAIN DEPARTS IN</span><div class="clock" id="clock">00.0</div><div class="bonus" id="bonus" aria-live="polite"></div></div>
       </div>
       <button id="btn-pause" class="pause" aria-label="Pause run"><span aria-hidden="true">Ⅱ</span></button>
       <div class="banner" id="banner" hidden>Service change</div>
@@ -26,10 +26,11 @@
           <h1>LAST<br>TRAIN <span>NYC</span></h1>
           <p class="goal">Catch the last train at Grand Central.</p>
           <p class="where" id="where"></p>
-          <p class="help">Jump over bags and cars. Dodge food and ice cream trucks. Turn at intersections.</p>
+          <p class="help">Jump bags and cars, duck under scaffolding, dodge trucks, and grab clocks for extra time. Turn at intersections.</p>
+          <p class="best" id="best-start" hidden></p>
           <button id="btn-start" class="primary">Start run <span aria-hidden="true">→</span></button>
-          <p class="keys"><span><kbd>←</kbd> <kbd>→</kbd> Move</span><span><kbd>Space</kbd> Jump</span></p>
-          <p class="touch-help">Swipe sideways to move or up to jump.</p>
+          <p class="keys"><span><kbd>←</kbd> <kbd>→</kbd> Move</span><span><kbd>Space</kbd> Jump</span><span><kbd>↓</kbd> Duck</span></p>
+          <p class="touch-help">Swipe sideways to move, up to jump, down to duck.</p>
         </div>
       </div>
       <div class="overlay" id="ov-resume" hidden><div class="card"><h2>Paused</h2><button id="btn-resume" class="primary">Resume</button></div></div>
@@ -38,6 +39,7 @@
           <h2 id="end-title"></h2>
           <p id="end-route" class="route"></p>
           <p id="end-stats" class="stats"></p>
+          <p id="end-score" class="score" hidden></p>
           <button id="btn-again" class="primary"></button>
         </div>
       </div>
@@ -53,6 +55,7 @@
     </aside>
     <div class="controls" id="controls">
       <button data-act="left" aria-label="Move left">←</button>
+      <button data-act="duck" aria-label="Duck">Duck</button>
       <button data-act="jump" aria-label="Jump">Jump</button>
       <button data-act="right" aria-label="Move right">→</button>
     </div>
@@ -70,11 +73,26 @@
 
   let run, mode = 'ready', queue = [], last = null;
 
+  // Best score of the day on this device, so a kiosk keeps it between players.
+  // Storage can be off (private window, file:// in some browsers): the game just skips the record.
+  const BEST_KEY = 'last-train-nyc.best';
+  const today = () => new Date().toLocaleDateString('en-CA'); // YYYY-MM-DD, local time
+  const fmt = n => n.toLocaleString('en-US');
+  function readBest() {
+    try { const b = JSON.parse(localStorage.getItem(BEST_KEY)); return b && b.day === today() ? b.score : null; } catch (e) { return null; }
+  }
+  function saveBest(score) {
+    try { localStorage.setItem(BEST_KEY, JSON.stringify({ day: today(), score })); } catch (e) { /* no storage: no record */ }
+  }
+
   function newRun() {
     run = LT.createRun(g, { start: pickStart(), goal: GOAL });
     queue = []; minimap.reset();
     $('banner').hidden = true;
     $('where').textContent = `You're at ${name(run.path[0])}.`;
+    const best = readBest();
+    $('best-start').hidden = best === null;
+    $('best-start').textContent = best === null ? '' : `Best today: ${fmt(best)}`;
     updateHud();
   }
   function focusGame() { if (document.activeElement) document.activeElement.blur(); gameEl.focus({ preventScroll: true }); }
@@ -115,12 +133,18 @@
     mode = 'ended'; gameEl.dataset.mode = mode;
     const route = run.path.map(name).join(' → ');
     const obstacle = run.obstacles.find(o => o.hit);
-    const obstacleName = { car: 'a car', bag: 'a bag', foodTruck: 'a food truck', iceCreamTruck: 'an ice cream truck' }[obstacle?.type];
+    const obstacleName = { car: 'a car', bag: 'a bag', foodTruck: 'a food truck', iceCreamTruck: 'an ice cream truck', scaffold: 'scaffolding' }[obstacle?.type];
     $('end-title').textContent = won ? 'You caught the last train.' : run.lossReason === 'hit' ? 'You crashed.' : 'Last train departed.';
     $('end-route').textContent = route;
     $('end-stats').textContent = won
-      ? `Time left ${run.timeLeft.toFixed(1)}s · Dodged ${run.dodged}`
+      ? `Time left ${run.timeLeft.toFixed(1)}s · Dodged ${run.dodged} · Clocks ${run.tokensTaken}`
       : `${run.lossReason === 'hit' ? 'Hit ' + obstacleName + ' · ' : ''}Reached: ${name(run.path[run.path.length - 1])}`;
+    const best = readBest(), score = LT.score(run), isBest = won && (best === null || score > best);
+    if (isBest) saveBest(score);
+    $('end-score').textContent = won ? `Score ${fmt(score)} · ${isBest ? 'New best today!' : 'Best today ' + fmt(best)}`
+      : best === null ? '' : `Best today: ${fmt(best)}`;
+    $('end-score').hidden = !$('end-score').textContent;
+    $('end-score').classList.toggle('new-best', isBest);
     $('btn-again').textContent = won ? 'Play again' : 'Try again';
     $('ov-end').hidden = false; $('ov-end').classList.toggle('won', won);
     $('btn-again').focus({ preventScroll: true });
@@ -129,13 +153,16 @@
     for (const e of events) {
       if (e.type === 'hit') {
         stage.classList.remove('nudge'); void stage.offsetWidth; stage.classList.add('nudge');
+      } else if (e.type === 'token') {
+        const b = $('bonus'); b.textContent = `+${e.seconds}s`;
+        b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop');
       } else if (e.type === 'win') end(true);
       else if (e.type === 'lose') end(false);
     }
   }
 
   // ---- Input ----
-  const KEYS = { ArrowLeft: 'left', a: 'left', A: 'left', ArrowRight: 'right', d: 'right', D: 'right', ArrowUp: 'jump', w: 'jump', W: 'jump', ' ': 'jump' };
+  const KEYS = { ArrowLeft: 'left', a: 'left', A: 'left', ArrowRight: 'right', d: 'right', D: 'right', ArrowUp: 'jump', w: 'jump', W: 'jump', ' ': 'jump', ArrowDown: 'duck', s: 'duck', S: 'duck' };
   window.addEventListener('keydown', e => {
     // Kiosk: Enter/Space starts from the title screen, resumes from pause and restarts from the end screen.
     // Key repeat is ignored, so a jump key still held through a crash does not skip the end screen.
@@ -154,6 +181,7 @@
     const dx = e.clientX - touch.x, dy = e.clientY - touch.y; touch = null;
     if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 20) queue.push(dx < 0 ? 'left' : 'right');
     else if (dy < -20) queue.push('jump');
+    else if (dy > 20) queue.push('duck');
   });
   stage.addEventListener('pointercancel', () => (touch = null));
   for (const b of document.querySelectorAll('#controls button')) {
