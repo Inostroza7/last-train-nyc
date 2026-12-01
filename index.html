@@ -2134,6 +2134,18 @@ kbd { display: inline-block; font: 700 10px var(--mono); border: 1px solid #ffff
       && J.exits.some(e => e.open && e.lane !== 0);
   };
 
+  // HUD line under the exit bar ('' when there is no turn to make). It orders a turn only when
+  // there is no open way straight on; otherwise it offers both, the no-key option first.
+  LT.turnHint = function (run) {
+    const J = run.junction, turns = J.exits.filter(e => e.open && e.lane !== 0);
+    if (!LT.signsUp(run) || !turns.length) return '';
+    const queued = turns.find(e => e.lane === J.turnLane);
+    if (queued) return `Turning ${queued.lane < 0 ? 'left' : 'right'} at the intersection`;
+    const directions = turns.length === 2 ? 'left or right' : turns[0].lane === -1 ? 'left' : 'right';
+    const turn = `${directions} ${LT.canTurn(run) ? 'now' : 'when prompted'}`;
+    return J.exits.some(e => e.open && e.lane === 0) ? `Keep straight, or turn ${turn}` : `Turn ${turn}`;
+  };
+
   function takeExit(run, J, exit, events) {
     const C = LT.CFG, g = run.g;
     const A = g.nodes.get(J.node), B = g.nodes.get(exit.to);
@@ -3233,6 +3245,23 @@ kbd { display: inline-block; font: 700 10px var(--mono); border: 1px solid #ffff
     ok(LT.usefulExits(g, '1', null, new Set(), '9', h).some(e => LT.edgeKey('1', e.to) === k), 'closure ' + k + ' is behind heading ' + h);
   });
 
+  T('network: the turn hint orders a turn only when there is no way straight on', (LT, json, net) => {
+    const g = LT.buildGraph(net);
+    let choice = 0, forced = 0;
+    for (const s of LT.eligibleStarts(g, '3')) {
+      const run = LT.createRun(g, { start: s, obstacles: false });
+      for (let t = 0; t < 90 && run.status === 'running'; t += DT) {
+        const J = run.junction, hint = LT.turnHint(run);
+        if (hint && J.turnLane === null) {
+          const at = ' at ' + g.nodes.get(J.node).label + ': "' + hint + '"';
+          if (J.exits.some(e => e.open && e.lane === 0)) { choice++; ok(/straight/.test(hint) && !/^Turn/.test(hint), 'offers straight on' + at); }
+          else { forced++; ok(/^Turn (left|right|left or right) (now|when prompted)$/.test(hint), 'orders the turn' + at); }
+        }
+        LT.step(run, DT, autopilot(LT, run));
+      }
+    }
+    ok(choice && forced, 'saw both kinds of crossing: ' + choice + ' / ' + forced);
+  });
   T('speed ramps up and caps', (LT, json) => {
     const run = LT.createRun(LT.buildGraph(json), { start: '1', obstacles: false });
     const v0 = run.speed; let v1 = null, vMax = 0;
@@ -3355,12 +3384,8 @@ kbd { display: inline-block; font: 700 10px var(--mono); border: 1px solid #ffff
     $('banner').hidden = !run.banner;
     const show = LT.signsUp(run);
     const ready = LT.canTurn(run);
-    const turns = J.exits.filter(e => e.open && e.lane !== 0);
-    const queued = turns.find(e => e.lane === J.turnLane);
-    const directions = turns.length === 2 ? 'left or right' : turns[0]?.lane === -1 ? 'left' : 'right';
-    const hint = !show || !turns.length ? ''
-      : queued ? `Turning ${queued.lane < 0 ? 'left' : 'right'} at the intersection`
-      : ready ? `Turn ${directions} now` : `Turn ${directions} when prompted`;
+    const queued = J.exits.find(e => e.open && e.lane !== 0 && e.lane === J.turnLane);
+    const hint = LT.turnHint(run);
     const hintEl = $('turn-hint');
     if (hintEl.textContent !== hint) hintEl.textContent = hint;
     hintEl.hidden = !hint;

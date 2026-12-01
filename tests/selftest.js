@@ -384,6 +384,23 @@
     ok(LT.usefulExits(g, '1', null, new Set(), '9', h).some(e => LT.edgeKey('1', e.to) === k), 'closure ' + k + ' is behind heading ' + h);
   });
 
+  T('network: the turn hint orders a turn only when there is no way straight on', (LT, json, net) => {
+    const g = LT.buildGraph(net);
+    let choice = 0, forced = 0;
+    for (const s of LT.eligibleStarts(g, '3')) {
+      const run = LT.createRun(g, { start: s, obstacles: false });
+      for (let t = 0; t < 90 && run.status === 'running'; t += DT) {
+        const J = run.junction, hint = LT.turnHint(run);
+        if (hint && J.turnLane === null) {
+          const at = ' at ' + g.nodes.get(J.node).label + ': "' + hint + '"';
+          if (J.exits.some(e => e.open && e.lane === 0)) { choice++; ok(/straight/.test(hint) && !/^Turn/.test(hint), 'offers straight on' + at); }
+          else { forced++; ok(/^Turn (left|right|left or right) (now|when prompted)$/.test(hint), 'orders the turn' + at); }
+        }
+        LT.step(run, DT, autopilot(LT, run));
+      }
+    }
+    ok(choice && forced, 'saw both kinds of crossing: ' + choice + ' / ' + forced);
+  });
   T('speed ramps up and caps', (LT, json) => {
     const run = LT.createRun(LT.buildGraph(json), { start: '1', obstacles: false });
     const v0 = run.speed; let v1 = null, vMax = 0;
