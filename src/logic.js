@@ -216,6 +216,18 @@
       && J.exits.some(e => e.open && e.lane !== 0);
   };
 
+  // HUD line under the exit bar ('' when there is no turn to make). It orders a turn only when
+  // there is no open way straight on; otherwise it offers both, the no-key option first.
+  LT.turnHint = function (run) {
+    const J = run.junction, turns = J.exits.filter(e => e.open && e.lane !== 0);
+    if (!LT.signsUp(run) || !turns.length) return '';
+    const queued = turns.find(e => e.lane === J.turnLane);
+    if (queued) return `Turning ${queued.lane < 0 ? 'left' : 'right'} at the intersection`;
+    const directions = turns.length === 2 ? 'left or right' : turns[0].lane === -1 ? 'left' : 'right';
+    const turn = `${directions} ${LT.canTurn(run) ? 'now' : 'when prompted'}`;
+    return J.exits.some(e => e.open && e.lane === 0) ? `Keep straight, or turn ${turn}` : `Turn ${turn}`;
+  };
+
   function takeExit(run, J, exit, events) {
     const C = LT.CFG, g = run.g;
     const A = g.nodes.get(J.node), B = g.nodes.get(exit.to);

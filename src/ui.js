@@ -97,12 +97,8 @@
     $('banner').hidden = !run.banner;
     const show = LT.signsUp(run);
     const ready = LT.canTurn(run);
-    const turns = J.exits.filter(e => e.open && e.lane !== 0);
-    const queued = turns.find(e => e.lane === J.turnLane);
-    const directions = turns.length === 2 ? 'left or right' : turns[0]?.lane === -1 ? 'left' : 'right';
-    const hint = !show || !turns.length ? ''
-      : queued ? `Turning ${queued.lane < 0 ? 'left' : 'right'} at the intersection`
-      : ready ? `Turn ${directions} now` : `Turn ${directions} when prompted`;
+    const queued = J.exits.find(e => e.open && e.lane !== 0 && e.lane === J.turnLane);
+    const hint = LT.turnHint(run);
     const hintEl = $('turn-hint');
     if (hintEl.textContent !== hint) hintEl.textContent = hint;
     hintEl.hidden = !hint;
