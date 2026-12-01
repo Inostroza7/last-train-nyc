@@ -117,10 +117,14 @@
     return best;
   };
 
+  // Node at the runner's back: where they came from or, at the start, the street behind the heading.
+  const behind = (g, node, prev, heading) =>
+    prev ?? g.adj.get(node).find(n => LT.relLane(heading, LT.dirOf(g, node, n)) === null);
+
   // Edge to close at a fork (>=2 useful exits): first edge of the shortest route. Null when not a fork.
   LT.closureEdge = function (g, node, prev, goal, heading) {
     if (LT.usefulExits(g, node, prev, new Set(), goal, heading).length < 2) return null;
-    const p = LT.shortestPath(g, node, goal, new Set(), prev);
+    const p = LT.shortestPath(g, node, goal, new Set(), behind(g, node, prev, heading));
     return p && p.length > 1 ? LT.edgeKey(node, p[1]) : null;
   };
 
@@ -131,7 +135,7 @@
     for (let i = 0; i < 20 && cur !== goal; i++) {
       const k = LT.closureEdge(g, cur, prev, goal, h);
       if (k) {
-        const rest = LT.shortestPath(g, cur, goal, new Set([k]), prev);
+        const rest = LT.shortestPath(g, cur, goal, new Set([k]), behind(g, cur, prev, h));
         return { path: path.concat(rest.slice(1)), closed: k };
       }
       const ex = LT.usefulExits(g, cur, prev, new Set(), goal, h);

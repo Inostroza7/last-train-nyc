@@ -308,6 +308,31 @@
     const g = LT.buildGraph(net);
     for (const e of g.edges) ok(e.px / LT.CFG.PX_PER_S >= 3.4, 'edge ' + e.key + ' too short');
   });
+  T('network: the clock route only takes exits the game offers', (LT, json, net) => {
+    const g = LT.buildGraph(net);
+    for (const s of LT.eligibleStarts(g, '3')) {
+      const { path, closed } = LT.plannedRoute(g, s, '3');
+      let prev = null, h = LT.initialHeading(g, s, '3'), shown = false;
+      for (let i = 0; i + 1 < path.length; i++) {
+        const exits = LT.usefulExits(g, path[i], prev, new Set([closed]), '3', h);
+        const ex = exits.find(e => e.open && e.to === path[i + 1]);
+        ok(ex, 'start ' + s + ': ' + path[i] + ' -> ' + path[i + 1] + ' is not offered');
+        shown = shown || exits.some(e => !e.open);
+        prev = path[i]; h = ex.dir;
+      }
+      ok(shown, 'start ' + s + ': closure ' + closed + ' never shows as Closed');
+    }
+  });
+  T('a start closure never targets the street behind the runner', (LT) => {
+    // 4-way start 1 faces N, so 2 is behind it; 2 is also on a shortest route to 9.
+    const at = { 1: [100, 100], 2: [100, 200], 3: [100, 0], 4: [200, 100], 5: [0, 100], 6: [200, 0], 7: [0, 200], 9: [200, 200] };
+    const g = LT.buildGraph({
+      nodes: Object.entries(at).map(([id, [x, y]]) => ({ id, label: id, x, y })),
+      edges: ['1-2', '1-3', '1-4', '1-5', '2-9', '4-9', '3-6', '4-6', '5-7', '2-7'].map(k => ({ source: k.split('-')[0], target: k.split('-')[1] })),
+    });
+    const h = LT.initialHeading(g, '1', '9'), k = LT.closureEdge(g, '1', null, '9', h);
+    ok(LT.usefulExits(g, '1', null, new Set(), '9', h).some(e => LT.edgeKey('1', e.to) === k), 'closure ' + k + ' is behind heading ' + h);
+  });
 
   T('speed ramps up and caps', (LT, json) => {
     const run = LT.createRun(LT.buildGraph(json), { start: '1', obstacles: false });
