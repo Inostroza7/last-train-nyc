@@ -141,12 +141,13 @@
   // ---- Input ----
   const KEYS = { ArrowLeft: 'left', a: 'left', A: 'left', ArrowRight: 'right', d: 'right', D: 'right', ArrowUp: 'jump', w: 'jump', W: 'jump', ' ': 'jump' };
   window.addEventListener('keydown', e => {
-    // Kiosk: Enter/Space starts from the title screen and resumes from pause.
-    if ((e.key === 'Enter' || e.key === ' ') && (mode === 'ready' || mode === 'paused')) { e.preventDefault(); if (!e.repeat) begin(); return; }
+    // Kiosk: Enter/Space starts from the title screen, resumes from pause and restarts from the end screen.
+    // Key repeat is ignored, so a jump key still held through a crash does not skip the end screen.
+    if ((e.key === 'Enter' || e.key === ' ') && mode !== 'running') { e.preventDefault(); if (!e.repeat) { if (mode === 'ended') newRun(); begin(); } return; }
     if (e.key === 'Escape' && mode === 'running') { e.preventDefault(); pause(); return; }
     const act = KEYS[e.key];
     if (!act) return;
-    if (mode === 'running' || e.key.startsWith('Arrow') || e.key === ' ') e.preventDefault();
+    if (mode === 'running' || e.key.startsWith('Arrow')) e.preventDefault();
     if (e.repeat || mode !== 'running') return;
     queue.push(act);
   });

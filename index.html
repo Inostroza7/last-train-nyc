@@ -2035,10 +2035,14 @@ kbd { display: inline-block; font: 700 10px var(--mono); border: 1px solid #ffff
     return best;
   };
 
+  // Node at the runner's back: where they came from or, at the start, the street behind the heading.
+  const behind = (g, node, prev, heading) =>
+    prev ?? g.adj.get(node).find(n => LT.relLane(heading, LT.dirOf(g, node, n)) === null);
+
   // Edge to close at a fork (>=2 useful exits): first edge of the shortest route. Null when not a fork.
   LT.closureEdge = function (g, node, prev, goal, heading) {
     if (LT.usefulExits(g, node, prev, new Set(), goal, heading).length < 2) return null;
-    const p = LT.shortestPath(g, node, goal, new Set(), prev);
+    const p = LT.shortestPath(g, node, goal, new Set(), behind(g, node, prev, heading));
     return p && p.length > 1 ? LT.edgeKey(node, p[1]) : null;
   };
 
@@ -2049,7 +2053,7 @@ kbd { display: inline-block; font: 700 10px var(--mono); border: 1px solid #ffff
     for (let i = 0; i < 20 && cur !== goal; i++) {
       const k = LT.closureEdge(g, cur, prev, goal, h);
       if (k) {
-        const rest = LT.shortestPath(g, cur, goal, new Set([k]), prev);
+        const rest = LT.shortestPath(g, cur, goal, new Set([k]), behind(g, cur, prev, h));
         return { path: path.concat(rest.slice(1)), closed: k };
       }
       const ex = LT.usefulExits(g, cur, prev, new Set(), goal, h);
@@ -3112,6 +3116,31 @@ kbd { display: inline-block; font: 700 10px var(--mono); border: 1px solid #ffff
     const g = LT.buildGraph(net);
     for (const e of g.edges) ok(e.px / LT.CFG.PX_PER_S >= 3.4, 'edge ' + e.key + ' too short');
   });
+  T('network: the clock route only takes exits the game offers', (LT, json, net) => {
+    const g = LT.buildGraph(net);
+    for (const s of LT.eligibleStarts(g, '3')) {
+      const { path, closed } = LT.plannedRoute(g, s, '3');
+      let prev = null, h = LT.initialHeading(g, s, '3'), shown = false;
+      for (let i = 0; i + 1 < path.length; i++) {
+        const exits = LT.usefulExits(g, path[i], prev, new Set([closed]), '3', h);
+        const ex = exits.find(e => e.open && e.to === path[i + 1]);
+        ok(ex, 'start ' + s + ': ' + path[i] + ' -> ' + path[i + 1] + ' is not offered');
+        shown = shown || exits.some(e => !e.open);
+        prev = path[i]; h = ex.dir;
+      }
+      ok(shown, 'start ' + s + ': closure ' + closed + ' never shows as Closed');
+    }
+  });
+  T('a start closure never targets the street behind the runner', (LT) => {
+    // 4-way start 1 faces N, so 2 is behind it; 2 is also on a shortest route to 9.
+    const at = { 1: [100, 100], 2: [100, 200], 3: [100, 0], 4: [200, 100], 5: [0, 100], 6: [200, 0], 7: [0, 200], 9: [200, 200] };
+    const g = LT.buildGraph({
+      nodes: Object.entries(at).map(([id, [x, y]]) => ({ id, label: id, x, y })),
+      edges: ['1-2', '1-3', '1-4', '1-5', '2-9', '4-9', '3-6', '4-6', '5-7', '2-7'].map(k => ({ source: k.split('-')[0], target: k.split('-')[1] })),
+    });
+    const h = LT.initialHeading(g, '1', '9'), k = LT.closureEdge(g, '1', null, '9', h);
+    ok(LT.usefulExits(g, '1', null, new Set(), '9', h).some(e => LT.edgeKey('1', e.to) === k), 'closure ' + k + ' is behind heading ' + h);
+  });
 
   T('speed ramps up and caps', (LT, json) => {
     const run = LT.createRun(LT.buildGraph(json), { start: '1', obstacles: false });
@@ -3279,12 +3308,13 @@ kbd { display: inline-block; font: 700 10px var(--mono); border: 1px solid #ffff
   // ---- Input ----
   const KEYS = { ArrowLeft: 'left', a: 'left', A: 'left', ArrowRight: 'right', d: 'right', D: 'right', ArrowUp: 'jump', w: 'jump', W: 'jump', ' ': 'jump' };
   window.addEventListener('keydown', e => {
-    // Kiosk: Enter/Space starts from the title screen and resumes from pause.
-    if ((e.key === 'Enter' || e.key === ' ') && (mode === 'ready' || mode === 'paused')) { e.preventDefault(); if (!e.repeat) begin(); return; }
+    // Kiosk: Enter/Space starts from the title screen, resumes from pause and restarts from the end screen.
+    // Key repeat is ignored, so a jump key still held through a crash does not skip the end screen.
+    if ((e.key === 'Enter' || e.key === ' ') && mode !== 'running') { e.preventDefault(); if (!e.repeat) { if (mode === 'ended') newRun(); begin(); } return; }
     if (e.key === 'Escape' && mode === 'running') { e.preventDefault(); pause(); return; }
     const act = KEYS[e.key];
     if (!act) return;
-    if (mode === 'running' || e.key.startsWith('Arrow') || e.key === ' ') e.preventDefault();
+    if (mode === 'running' || e.key.startsWith('Arrow')) e.preventDefault();
     if (e.repeat || mode !== 'running') return;
     queue.push(act);
   });
