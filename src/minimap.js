@@ -124,7 +124,7 @@
       const J = run.junction;
       exitLayer.replaceChildren();
       const exitIds = new Set();
-      if (J && run.status === 'running' && run.dist >= J.signsFrom) {
+      if (LT.signsUp(run)) {
         const N = P(J.node);
         for (const e of J.exits) {
           const T = P(e.to);

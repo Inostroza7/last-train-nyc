@@ -95,7 +95,7 @@
     $('seg').textContent = run.blocked ? `At ${name(J.node)} · Turn to continue`
       : s ? `${name(s.from)} → ${name(s.to)}` : `At ${name(run.path[0])}`;
     $('banner').hidden = !run.banner;
-    const show = run.status === 'running' && !run.turn && !J.isGoal && run.dist >= J.signsFrom;
+    const show = LT.signsUp(run);
     const ready = LT.canTurn(run);
     const turns = J.exits.filter(e => e.open && e.lane !== 0);
     const queued = turns.find(e => e.lane === J.turnLane);

@@ -8,7 +8,9 @@
     U_PER_PX: 0.5, LANE_TWEEN: 18, JUMP_S: 0.6, JUMP_H: 2.15, BAG_H: 0.8,
     TURN_WINDOW_S: 1.15, TURN_S: 0.55,
     KNOCK_S: 0.4, KNOCK_SPEED: 0.35,
-    SPEED_RAMP: 0.025, SPEED_MAX: 1.7, // run gets faster: +2.5 % per second, capped at 1.7x
+    // Run gets faster: +2.5 % per second, capped at 1.52x, where the shortest street (92 px)
+    // still keeps its signs up for 3 s.
+    SPEED_RAMP: 0.025, SPEED_MAX: 1.52,
     // Short blocks: obstacles start after the turn (0.55 s) plus 0.7 s to react, and are passed
     // before the 1.15 s turn window opens. 2.65 s in all, so the shortest edge (92 px) fits at top speed.
     SHORT_AFTER_S: 1.25, SHORT_BEFORE_S: 1.4,
@@ -196,6 +198,13 @@
     const s = run.segment;
     if (!s) return { from: run.path[0], to: null, t: 0 };
     return { from: s.from, to: s.to, t: Math.min(1, Math.max(0, (run.dist - s.startDist) / s.len)) };
+  };
+
+  // Exit signs are up: the 3D boards, the HUD exit bar and the minimap exits all read this.
+  // They stay up through the turn animation, so a short block is readable from its first metre.
+  LT.signsUp = function (run) {
+    const J = run.junction;
+    return run.status === 'running' && !J.isGoal && run.dist >= J.signsFrom;
   };
 
   LT.canTurn = function (run) {

@@ -340,7 +340,7 @@
       }
       for (const k in pools) for (let i = used[k]; i < pools[k].length; i++) pools[k][i].visible = false;
 
-      const showGate = upcoming && !turn && d >= J.signsFrom && run.status === 'running';
+      const showGate = root.LT.signsUp(run);
       lanes.forEach((L, i) => {
         const lane = i - 1;
         L.grp.visible = !!showGate;
