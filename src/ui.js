@@ -26,7 +26,7 @@
           <h1>LAST<br>TRAIN <span>NYC</span></h1>
           <p class="goal">Catch the last train at Grand Central.</p>
           <p class="where" id="where"></p>
-          <p class="help">Dodge cars, jump over bags, and steer at intersections. A crash ends the run.</p>
+          <p class="help">Jump over bags and cars. Dodge food and ice cream trucks. Turn at intersections.</p>
           <button id="btn-start" class="primary">Start run <span aria-hidden="true">→</span></button>
           <p class="keys"><span><kbd>←</kbd> <kbd>→</kbd> Move</span><span><kbd>Space</kbd> Jump</span></p>
           <p class="touch-help">Swipe sideways to move or up to jump.</p>
@@ -95,7 +95,7 @@
     $('seg').textContent = run.blocked ? `At ${name(J.node)} · Turn to continue`
       : s ? `${name(s.from)} → ${name(s.to)}` : `At ${name(run.path[0])}`;
     $('banner').hidden = !run.banner;
-    const show = run.status === 'running' && !J.isGoal && run.dist >= J.signsFrom;
+    const show = run.status === 'running' && !run.turn && !J.isGoal && run.dist >= J.signsFrom;
     const ready = LT.canTurn(run);
     const turns = J.exits.filter(e => e.open && e.lane !== 0);
     const queued = turns.find(e => e.lane === J.turnLane);
@@ -118,11 +118,13 @@
   function end(won) {
     mode = 'ended'; gameEl.dataset.mode = mode;
     const route = run.path.map(name).join(' → ');
+    const obstacle = run.obstacles.find(o => o.hit);
+    const obstacleName = { car: 'a car', bag: 'a bag', foodTruck: 'a food truck', iceCreamTruck: 'an ice cream truck' }[obstacle?.type];
     $('end-title').textContent = won ? 'You caught the last train.' : run.lossReason === 'hit' ? 'You crashed.' : 'Last train departed.';
     $('end-route').textContent = route;
     $('end-stats').textContent = won
       ? `Time left ${run.timeLeft.toFixed(1)}s · Dodged ${run.dodged}`
-      : `${run.lossReason === 'hit' ? 'Hit a ' + (run.obstacles.find(o => o.hit).type === 'car' ? 'car' : 'bag') + ' · ' : ''}Reached: ${name(run.path[run.path.length - 1])}`;
+      : `${run.lossReason === 'hit' ? 'Hit ' + obstacleName + ' · ' : ''}Reached: ${name(run.path[run.path.length - 1])}`;
     $('btn-again').textContent = won ? 'Play again' : 'Try again';
     $('ov-end').hidden = false; $('ov-end').classList.toggle('won', won);
     $('btn-again').focus({ preventScroll: true });

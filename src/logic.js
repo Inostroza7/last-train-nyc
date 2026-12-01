@@ -5,10 +5,17 @@
   LT.GOAL = '3';
   LT.CFG = {
     PX_PER_S: 20, RUNIN_S: 8, SLACK_S: 8, APPROACH_S: 3.5, CLOSE_LEAD_S: 3.5, GATE_CLEAR_S: 1.5,
-    U_PER_PX: 0.5, LANE_TWEEN: 18, JUMP_S: 0.6, JUMP_H: 1.6, BAG_H: 0.8,
+    U_PER_PX: 0.5, LANE_TWEEN: 18, JUMP_S: 0.6, JUMP_H: 2.15, BAG_H: 0.8,
     TURN_WINDOW_S: 1.15, TURN_S: 0.55,
     KNOCK_S: 0.4, KNOCK_SPEED: 0.35,
     SPEED_RAMP: 0.025, SPEED_MAX: 1.7, // run gets faster: +2.5 % per second, capped at 1.7x
+  };
+
+  const OBSTACLES = {
+    bag: { halfDepth: 0.6, clearance: LT.CFG.BAG_H },
+    car: { halfDepth: 1.1, clearance: 1.55 },
+    foodTruck: { halfDepth: 1.25, clearance: Infinity },
+    iceCreamTruck: { halfDepth: 1.25, clearance: Infinity },
   };
 
   const VEC = { N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0] };
@@ -197,7 +204,10 @@
     run.blocked = false; run.banner = null; run.heading = exit.dir;
     run.segment = { from: J.node, to: exit.to, startDist: J.gateDist, len, entrySide: exit.lane };
     if (exit.lane !== 0) {
-      run.turn = { direction: exit.lane, startedAt: run.elapsed, laneX: run.laneX };
+      run.turn = {
+        direction: exit.lane, startedAt: run.elapsed, laneX: run.laneX,
+        overshoot: run.dist - J.gateDist,
+      };
       run.lane = run.laneX = 0;
     }
     run.junction = makeJunction(run, exit.to, J.node, exit.dir, J.gateDist, J.gateDist + len);
@@ -288,7 +298,7 @@
     const pick = arr => arr[Math.floor(rnd() * arr.length)];
     for (let z = a; z <= b; z += (1.1 + 0.7 * rnd()) * sp) {
       const lanes = [-1, 0, 1].sort(() => rnd() - 0.5);
-      const pattern = pick(['bag', 'car', 'bag+car', 'car+car']);
+      const pattern = pick(['bag', 'car', 'bag+car', 'car+car', 'foodTruck', 'bag+iceCreamTruck']);
       const types = pattern.split('+');
       types.forEach((type, i) => run.obstacles.push({ z, lane: lanes[i], type, hit: false, passed: false }));
     }
@@ -298,9 +308,10 @@
     const C = LT.CFG;
     for (const o of run.obstacles) {
       if (o.hit || o.passed) continue;
-      if (run.dist > o.z + 0.6) { o.passed = true; run.dodged++; continue; }
-      if (Math.abs(run.dist - o.z) >= 0.6 || Math.abs(run.laneX - o.lane) >= 0.5) continue;
-      if (o.type === 'bag' && (o.cleared || run.y > C.BAG_H)) { o.cleared = true; continue; }
+      const { halfDepth, clearance } = OBSTACLES[o.type];
+      const offset = run.dist - o.z;
+      if (offset >= halfDepth) { o.passed = true; run.dodged++; continue; }
+      if (offset <= -halfDepth || Math.abs(run.laneX - o.lane) >= 0.5 || run.y >= clearance) continue;
       // Crash = game over (user rule). Clock is left as is for the summary.
       o.hit = true; run.hits++; run.knockT = C.KNOCK_S;
       run.status = 'lost'; run.lossReason = 'hit';

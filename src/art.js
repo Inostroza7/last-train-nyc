@@ -1059,7 +1059,7 @@
   }
 
   /**
-   * Street vehicle, tall dodge-only obstacle. variant: 'taxi' | 'sedan' | 'van' (or 0,1,2).
+   * Street vehicle. Taxis and sedans are low; food and ice-cream trucks use the tall van profile.
    * ~1.2 w x 1.45-2.2 h x 2.4 d. Nose (headlights) faces +Z, i.e. oncoming towards the runner;
    * rotate PI for a car driving away / parked facing -Z.
    */
@@ -1068,13 +1068,15 @@
     if (typeof variant === 'number') variant = names[((variant % 3) + 3) % 3];
     variant = variant || 'taxi';
     var root = new T.Group(); root.name = 'car-' + variant;
+    var iceCream = variant === 'iceCreamTruck', food = variant === 'foodTruck';
+    var isVan = variant === 'van' || iceCream || food;
     var W = 1.16;
-    var bodyColor = variant === 'taxi' ? palette.yellow : variant === 'van' ? palette.ivory : palette.steel;
+    var bodyColor = variant === 'taxi' ? palette.yellow : isVan ? palette.ivory : palette.steel;
     var bodyM = toonMaterial(bodyColor), dark = toonMaterial(palette.petrol), trim = toonMaterial(0x2B3B3C);
     var glass = toonMaterial(0x2E5F63), hub = toonMaterial(0xA9B7B1);
     var headM = flatMaterial(0xFFF1BF), tailM = flatMaterial(palette.orange);
     var body, glassGeo, H;
-    if (variant === 'van') {
+    if (isVan) {
       body = profileGeo('vanBody', [[-1.2, 0.3], [0.62, 0.3], [1.2, 0.3], [1.2, 0.95], [1.1, 1.15], [0.78, 1.7], [0.62, 2.12], [-1.2, 2.12]], W);
       glassGeo = profileGeo('vanGlass', [[0.6, 1.18], [1.13, 1.18], [0.82, 1.72], [0.6, 1.72]], W + 0.03);
       H = 2.15;
@@ -1086,14 +1088,14 @@
     mesh(body, bodyM, 0, 0, 0, root);
     mesh(glassGeo, glass, 0, 0, 0, root).userData.noOutline = true;
     // pillar between front and rear side windows
-    if (variant !== 'van') box(W + 0.04, 0.42, 0.1, bodyM, 0, 1.1, -0.08, root).userData.noOutline = true;
+    if (!isVan) box(W + 0.04, 0.42, 0.1, bodyM, 0, 1.1, -0.08, root).userData.noOutline = true;
     // bumpers, skirt, lights
     box(W + 0.06, 0.16, 0.12, trim, 0, 0.42, 1.2, root);
     box(W + 0.06, 0.16, 0.12, trim, 0, 0.42, -1.2, root);
     box(W + 0.02, 0.1, 2.3, trim, 0, 0.33, 0, root).userData.noOutline = true;
     [-0.42, 0.42].forEach(function (x) {
       box(0.26, 0.1, 0.03, headM, x, 0.62, 1.205, root).userData.noOutline = true;
-      box(0.22, 0.1, 0.03, tailM, x, variant === 'van' ? 0.9 : 0.66, -1.205, root).userData.noOutline = true;
+      box(0.22, 0.1, 0.03, tailM, x, isVan ? 0.9 : 0.66, -1.205, root).userData.noOutline = true;
     });
     // Grille, plate and mirrors give the silhouettes a readable front at running distance.
     box(0.42, 0.115, 0.035, dark, 0, 0.57, 1.213, root).userData.noOutline = true;
@@ -1102,7 +1104,7 @@
     }
     box(0.22, 0.068, 0.016, flatMaterial(0xF4D294), 0, 0.445, 1.272, root).userData.noOutline = true;
     [-1, 1].forEach(function (side) {
-      paddedBox(0.14, 0.086, 0.09, 0.019, trim, side * 0.598, variant === 'van' ? 1.34 : 1.01, 0.64, root);
+      paddedBox(0.14, 0.086, 0.09, 0.019, trim, side * 0.598, isVan ? 1.34 : 1.01, 0.64, root);
     });
     root.add(createContactShadow(1.8, 3.15));
     // wheels
@@ -1121,11 +1123,20 @@
       sign.rotation.y = Math.PI / 2; sign.position.set(0, 1.43, -0.05); root.add(sign);
       box(W + 0.02, 0.07, 1.9, dark, 0, 0.72, -0.05, root).userData.noOutline = true;
       H = 1.52;
-    } else if (variant === 'van') {
-      box(W + 0.02, 0.16, 1.8, toonMaterial(palette.orange), 0, 1.25, -0.3, root).userData.noOutline = true;
+    } else if (isVan) {
+      var accent = iceCream ? 0xDB769A : food ? 0xDD7850 : palette.orange;
+      var title = iceCream ? 'ICE CREAM' : food ? 'FOOD TRUCK' : 'NIGHT FREIGHT';
+      box(W + 0.02, 0.16, 1.8, toonMaterial(accent), 0, 1.25, -0.3, root).userData.noOutline = true;
+      if (iceCream || food) {
+        var marquee = new T.Mesh(cachedGeo('truckMarquee', function () { return new T.PlaneGeometry(1.01, 0.26); }),
+          new T.MeshBasicMaterial({ map: textTexture(title, hex(accent), '#101923', 220, 58) }));
+        marquee.position.set(0, 1.92, 0.623); root.add(marquee); marquee.userData.noOutline = true;
+        box(0.43, 0.045, 1.05, toonMaterial(accent), 0.56, 1.44, -0.39, root);
+        box(0.025, 0.33, 1.02, dark, W / 2 + 0.004, 1.25, -0.39, root).userData.noOutline = true;
+      }
       [-1, 1].forEach(function (sx) {
         var lbl = new T.Mesh(cachedGeo('vanLbl', function () { return new T.PlaneGeometry(1.4, 0.32); }),
-          new T.MeshBasicMaterial({ map: textTexture('NIGHT FREIGHT', hex(palette.ivory), hex(palette.steel), 256, 56) }));
+          new T.MeshBasicMaterial({ map: textTexture(title, hex(palette.ivory), hex(palette.steel), 256, 56) }));
         lbl.position.set(sx * (W / 2 + 0.012), 1.65, -0.35); lbl.rotation.y = sx * Math.PI / 2; root.add(lbl);
       });
       box(W - 0.1, 0.06, 0.04, dark, 0, 1.2, -1.205, root).userData.noOutline = true;   // rear door seam
@@ -1231,7 +1242,8 @@
    * ground-floor storefronts, awnings, cornices, water tanks. ~15 draw calls per side.
    * Recycle by tiling two copies along -Z and wrapping by `length`.
    */
-  function createStreetSide(side, length, seed) {
+  function createStreetSide(side, length, seed, opts) {
+    opts = opts || {};
     side = side < 0 ? -1 : 1; length = length || 60; seed = seed == null ? 3 : seed;
     var r = rng(seed * 7919 + (side > 0 ? 3 : 1));
     var root = new T.Group(); root.name = 'streetSide' + (side < 0 ? 'L' : 'R');
@@ -1251,6 +1263,7 @@
       var kind = pickKind(), vi = Math.floor(r() * V[kind].length), cr = V[kind][vi], S = STYLES[kind];
       var w = cr[0] * S.cell[0], h = cr[1] * S.cell[1];
       if (z + w > length) { kind = 'brick'; vi = 0; cr = V.brick[0]; w = Math.max(2, length - z); h = cr[1] * STYLES.brick.cell[1]; }
+      if (opts.fill && length - z - w <= 2) w = length - z;
       var d = 6 + r() * 4, zc = -(z + w / 2);
       var key = kind + vi;
       (groups[key] = groups[key] || { kind: kind, cr: cr, list: [] }).list.push({ w: w, h: h, d: d, z: zc });

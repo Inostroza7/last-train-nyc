@@ -203,64 +203,82 @@ kbd { display: inline-block; font: 700 10px var(--mono); border: 1px solid #ffff
   "slug": "last-train-nyc",
   "title": "Last Train NYC network",
   "desc": "Game schematic inspired by the New York subway; extends Machine Cinema's Subway Switchboard. Not an MTA route map.",
-  "viewBox": [0, 0, 1000, 500],
+  "viewBox": [0,0,1000,600],
   "goal": "3",
   "lines": [
-    { "group": 0, "name": "42 St / Flushing", "color": "#ff9577" },
-    { "group": 1, "name": "Broadway–7 Av", "color": "#ffe088" },
-    { "group": 2, "name": "Lexington Av / Brooklyn", "color": "#89d7f6" },
-    { "group": 3, "name": "59 St / Queens", "color": "#b9a6ff" },
-    { "group": 4, "name": "8 Av / 14 St", "color": "#8fdc9a" }
+    {"group":0,"name":"42 St / Flushing","color":"#ff9577"},
+    {"group":1,"name":"Broadway–7 Av","color":"#ffe088"},
+    {"group":2,"name":"Lexington Av / Brooklyn","color":"#89d7f6"},
+    {"group":3,"name":"59 St / Queens","color":"#b9a6ff"},
+    {"group":4,"name":"8 Av / 14 St","color":"#8fdc9a"}
   ],
   "nodes": [
-    { "id": "1",  "label": "125 St",              "x": 190, "y": 155, "group": 0 },
-    { "id": "2",  "label": "Times Sq",            "x": 383, "y": 155, "group": 0 },
-    { "id": "3",  "label": "Grand Central",       "x": 585, "y": 155, "group": 0 },
-    { "id": "4",  "label": "Queensboro Plaza",    "x": 811, "y": 155, "group": 0 },
-    { "id": "5",  "label": "34 St",               "x": 383, "y": 247, "group": 1 },
-    { "id": "6",  "label": "14 St",               "x": 383, "y": 342, "group": 1 },
-    { "id": "7",  "label": "Union Sq",            "x": 585, "y": 342, "group": 2 },
-    { "id": "8",  "label": "Atlantic Av",         "x": 811, "y": 342, "group": 2 },
-    { "id": "9",  "label": "Court Sq",            "x": 811, "y": 247, "group": 0 },
-    { "id": "10", "label": "Columbus Circle",     "x": 383, "y": 60,  "group": 3 },
-    { "id": "11", "label": "Lexington Av/59 St",  "x": 585, "y": 60,  "group": 3 },
-    { "id": "12", "label": "Queens Plaza",        "x": 811, "y": 60,  "group": 3 },
-    { "id": "13", "label": "Bryant Park",         "x": 480, "y": 155, "group": 0 },
-    { "id": "14", "label": "Herald Sq",           "x": 480, "y": 247, "group": 1 },
-    { "id": "16", "label": "Canal St",            "x": 383, "y": 437, "group": 2 },
-    { "id": "17", "label": "Fulton St",           "x": 585, "y": 437, "group": 2 },
-    { "id": "18", "label": "DeKalb Av",           "x": 811, "y": 437, "group": 2 },
-    { "id": "19", "label": "8 Av",                "x": 190, "y": 342, "group": 4 },
-    { "id": "20", "label": "Port Authority",      "x": 190, "y": 247, "group": 4 }
+    {"id":"1","label":"125 St","x":190,"y":155,"group":0},
+    {"id":"2","label":"Times Sq","x":383,"y":155,"group":0},
+    {"id":"3","label":"Grand Central","x":585,"y":155,"group":0},
+    {"id":"4","label":"Queensboro Plaza","x":811,"y":155,"group":0},
+    {"id":"5","label":"34 St","x":383,"y":247,"group":1},
+    {"id":"6","label":"14 St","x":383,"y":342,"group":1},
+    {"id":"7","label":"Union Sq","x":585,"y":342,"group":2},
+    {"id":"8","label":"Atlantic Av","x":811,"y":342,"group":2},
+    {"id":"9","label":"Court Sq","x":811,"y":247,"group":0},
+    {"id":"10","label":"Columbus Circle","x":383,"y":60,"group":3},
+    {"id":"11","label":"Lexington Av/59 St","x":585,"y":60,"group":3},
+    {"id":"12","label":"Queens Plaza","x":811,"y":60,"group":3},
+    {"id":"13","label":"Bryant Park","x":480,"y":155,"group":0},
+    {"id":"14","label":"Herald Sq","x":480,"y":247,"group":1},
+    {"id":"16","label":"Canal St","x":383,"y":437,"group":2},
+    {"id":"17","label":"Fulton St","x":585,"y":437,"group":2},
+    {"id":"18","label":"DeKalb Av","x":811,"y":437,"group":2},
+    {"id":"19","label":"8 Av","x":190,"y":342,"group":4},
+    {"id":"20","label":"Port Authority","x":190,"y":247,"group":4},
+    {"id":"21","label":"Chambers St","x":383,"y":532,"group":2},
+    {"id":"22","label":"Wall St","x":585,"y":532,"group":2},
+    {"id":"23","label":"Borough Hall","x":811,"y":532,"group":2},
+    {"id":"24","label":"Roosevelt Island","x":700,"y":60,"group":3},
+    {"id":"25","label":"World Trade Center","x":190,"y":437,"group":4},
+    {"id":"27","label":"Jackson Hts","x":920,"y":155,"group":0},
+    {"id":"28","label":"Woodside","x":920,"y":247,"group":0}
   ],
   "edges": [
-    { "source": "1",  "target": "2",  "group": 0 },
-    { "source": "2",  "target": "13", "group": 0 },
-    { "source": "13", "target": "3",  "group": 0 },
-    { "source": "3",  "target": "4",  "group": 0 },
-    { "source": "4",  "target": "9",  "group": 0 },
-    { "source": "9",  "target": "8",  "group": 1 },
-    { "source": "2",  "target": "5",  "group": 1 },
-    { "source": "5",  "target": "6",  "group": 1 },
-    { "source": "6",  "target": "7",  "group": 2 },
-    { "source": "7",  "target": "8",  "group": 2 },
-    { "source": "3",  "target": "7",  "group": 2 },
-    { "source": "10", "target": "2",  "group": 1 },
-    { "source": "10", "target": "11", "group": 3 },
-    { "source": "11", "target": "3",  "group": 2 },
-    { "source": "11", "target": "12", "group": 3 },
-    { "source": "12", "target": "4",  "group": 3 },
-    { "source": "13", "target": "14", "group": 1 },
-    { "source": "5",  "target": "14", "group": 1 },
-    { "source": "6",  "target": "16", "group": 1 },
-    { "source": "7",  "target": "17", "group": 2 },
-    { "source": "16", "target": "17", "group": 2 },
-    { "source": "17", "target": "18", "group": 2 },
-    { "source": "18", "target": "8",  "group": 2 },
-    { "source": "19", "target": "6",  "group": 4 },
-    { "source": "1",  "target": "20", "group": 4 },
-    { "source": "20", "target": "19", "group": 4 },
-    { "source": "20", "target": "5",  "group": 4 }
+    {"source":"1","target":"2","group":0},
+    {"source":"2","target":"13","group":0},
+    {"source":"13","target":"3","group":0},
+    {"source":"3","target":"4","group":0},
+    {"source":"4","target":"9","group":0},
+    {"source":"9","target":"8","group":1},
+    {"source":"2","target":"5","group":1},
+    {"source":"5","target":"6","group":1},
+    {"source":"6","target":"7","group":2},
+    {"source":"7","target":"8","group":2},
+    {"source":"3","target":"7","group":2},
+    {"source":"10","target":"2","group":1},
+    {"source":"10","target":"11","group":3},
+    {"source":"11","target":"3","group":2},
+    {"source":"12","target":"4","group":3},
+    {"source":"13","target":"14","group":1},
+    {"source":"5","target":"14","group":1},
+    {"source":"6","target":"16","group":1},
+    {"source":"7","target":"17","group":2},
+    {"source":"16","target":"17","group":2},
+    {"source":"17","target":"18","group":2},
+    {"source":"18","target":"8","group":2},
+    {"source":"19","target":"6","group":4},
+    {"source":"1","target":"20","group":4},
+    {"source":"20","target":"19","group":4},
+    {"source":"20","target":"5","group":4},
+    {"source":"11","target":"24","group":3},
+    {"source":"24","target":"12","group":3},
+    {"source":"16","target":"21","group":2},
+    {"source":"17","target":"22","group":2},
+    {"source":"21","target":"22","group":2},
+    {"source":"18","target":"23","group":2},
+    {"source":"22","target":"23","group":2},
+    {"source":"19","target":"25","group":4},
+    {"source":"25","target":"16","group":4},
+    {"source":"4","target":"27","group":0},
+    {"source":"27","target":"28","group":0},
+    {"source":"9","target":"28","group":0}
   ]
 }
 </script>
@@ -1474,7 +1492,7 @@ kbd { display: inline-block; font: 700 10px var(--mono); border: 1px solid #ffff
   }
 
   /**
-   * Street vehicle, tall dodge-only obstacle. variant: 'taxi' | 'sedan' | 'van' (or 0,1,2).
+   * Street vehicle. Taxis and sedans are low; food and ice-cream trucks use the tall van profile.
    * ~1.2 w x 1.45-2.2 h x 2.4 d. Nose (headlights) faces +Z, i.e. oncoming towards the runner;
    * rotate PI for a car driving away / parked facing -Z.
    */
@@ -1483,13 +1501,15 @@ kbd { display: inline-block; font: 700 10px var(--mono); border: 1px solid #ffff
     if (typeof variant === 'number') variant = names[((variant % 3) + 3) % 3];
     variant = variant || 'taxi';
     var root = new T.Group(); root.name = 'car-' + variant;
+    var iceCream = variant === 'iceCreamTruck', food = variant === 'foodTruck';
+    var isVan = variant === 'van' || iceCream || food;
     var W = 1.16;
-    var bodyColor = variant === 'taxi' ? palette.yellow : variant === 'van' ? palette.ivory : palette.steel;
+    var bodyColor = variant === 'taxi' ? palette.yellow : isVan ? palette.ivory : palette.steel;
     var bodyM = toonMaterial(bodyColor), dark = toonMaterial(palette.petrol), trim = toonMaterial(0x2B3B3C);
     var glass = toonMaterial(0x2E5F63), hub = toonMaterial(0xA9B7B1);
     var headM = flatMaterial(0xFFF1BF), tailM = flatMaterial(palette.orange);
     var body, glassGeo, H;
-    if (variant === 'van') {
+    if (isVan) {
       body = profileGeo('vanBody', [[-1.2, 0.3], [0.62, 0.3], [1.2, 0.3], [1.2, 0.95], [1.1, 1.15], [0.78, 1.7], [0.62, 2.12], [-1.2, 2.12]], W);
       glassGeo = profileGeo('vanGlass', [[0.6, 1.18], [1.13, 1.18], [0.82, 1.72], [0.6, 1.72]], W + 0.03);
       H = 2.15;
@@ -1501,14 +1521,14 @@ kbd { display: inline-block; font: 700 10px var(--mono); border: 1px solid #ffff
     mesh(body, bodyM, 0, 0, 0, root);
     mesh(glassGeo, glass, 0, 0, 0, root).userData.noOutline = true;
     // pillar between front and rear side windows
-    if (variant !== 'van') box(W + 0.04, 0.42, 0.1, bodyM, 0, 1.1, -0.08, root).userData.noOutline = true;
+    if (!isVan) box(W + 0.04, 0.42, 0.1, bodyM, 0, 1.1, -0.08, root).userData.noOutline = true;
     // bumpers, skirt, lights
     box(W + 0.06, 0.16, 0.12, trim, 0, 0.42, 1.2, root);
     box(W + 0.06, 0.16, 0.12, trim, 0, 0.42, -1.2, root);
     box(W + 0.02, 0.1, 2.3, trim, 0, 0.33, 0, root).userData.noOutline = true;
     [-0.42, 0.42].forEach(function (x) {
       box(0.26, 0.1, 0.03, headM, x, 0.62, 1.205, root).userData.noOutline = true;
-      box(0.22, 0.1, 0.03, tailM, x, variant === 'van' ? 0.9 : 0.66, -1.205, root).userData.noOutline = true;
+      box(0.22, 0.1, 0.03, tailM, x, isVan ? 0.9 : 0.66, -1.205, root).userData.noOutline = true;
     });
     // Grille, plate and mirrors give the silhouettes a readable front at running distance.
     box(0.42, 0.115, 0.035, dark, 0, 0.57, 1.213, root).userData.noOutline = true;
@@ -1517,7 +1537,7 @@ kbd { display: inline-block; font: 700 10px var(--mono); border: 1px solid #ffff
     }
     box(0.22, 0.068, 0.016, flatMaterial(0xF4D294), 0, 0.445, 1.272, root).userData.noOutline = true;
     [-1, 1].forEach(function (side) {
-      paddedBox(0.14, 0.086, 0.09, 0.019, trim, side * 0.598, variant === 'van' ? 1.34 : 1.01, 0.64, root);
+      paddedBox(0.14, 0.086, 0.09, 0.019, trim, side * 0.598, isVan ? 1.34 : 1.01, 0.64, root);
     });
     root.add(createContactShadow(1.8, 3.15));
     // wheels
@@ -1536,11 +1556,20 @@ kbd { display: inline-block; font: 700 10px var(--mono); border: 1px solid #ffff
       sign.rotation.y = Math.PI / 2; sign.position.set(0, 1.43, -0.05); root.add(sign);
       box(W + 0.02, 0.07, 1.9, dark, 0, 0.72, -0.05, root).userData.noOutline = true;
       H = 1.52;
-    } else if (variant === 'van') {
-      box(W + 0.02, 0.16, 1.8, toonMaterial(palette.orange), 0, 1.25, -0.3, root).userData.noOutline = true;
+    } else if (isVan) {
+      var accent = iceCream ? 0xDB769A : food ? 0xDD7850 : palette.orange;
+      var title = iceCream ? 'ICE CREAM' : food ? 'FOOD TRUCK' : 'NIGHT FREIGHT';
+      box(W + 0.02, 0.16, 1.8, toonMaterial(accent), 0, 1.25, -0.3, root).userData.noOutline = true;
+      if (iceCream || food) {
+        var marquee = new T.Mesh(cachedGeo('truckMarquee', function () { return new T.PlaneGeometry(1.01, 0.26); }),
+          new T.MeshBasicMaterial({ map: textTexture(title, hex(accent), '#101923', 220, 58) }));
+        marquee.position.set(0, 1.92, 0.623); root.add(marquee); marquee.userData.noOutline = true;
+        box(0.43, 0.045, 1.05, toonMaterial(accent), 0.56, 1.44, -0.39, root);
+        box(0.025, 0.33, 1.02, dark, W / 2 + 0.004, 1.25, -0.39, root).userData.noOutline = true;
+      }
       [-1, 1].forEach(function (sx) {
         var lbl = new T.Mesh(cachedGeo('vanLbl', function () { return new T.PlaneGeometry(1.4, 0.32); }),
-          new T.MeshBasicMaterial({ map: textTexture('NIGHT FREIGHT', hex(palette.ivory), hex(palette.steel), 256, 56) }));
+          new T.MeshBasicMaterial({ map: textTexture(title, hex(palette.ivory), hex(palette.steel), 256, 56) }));
         lbl.position.set(sx * (W / 2 + 0.012), 1.65, -0.35); lbl.rotation.y = sx * Math.PI / 2; root.add(lbl);
       });
       box(W - 0.1, 0.06, 0.04, dark, 0, 1.2, -1.205, root).userData.noOutline = true;   // rear door seam
@@ -1646,7 +1675,8 @@ kbd { display: inline-block; font: 700 10px var(--mono); border: 1px solid #ffff
    * ground-floor storefronts, awnings, cornices, water tanks. ~15 draw calls per side.
    * Recycle by tiling two copies along -Z and wrapping by `length`.
    */
-  function createStreetSide(side, length, seed) {
+  function createStreetSide(side, length, seed, opts) {
+    opts = opts || {};
     side = side < 0 ? -1 : 1; length = length || 60; seed = seed == null ? 3 : seed;
     var r = rng(seed * 7919 + (side > 0 ? 3 : 1));
     var root = new T.Group(); root.name = 'streetSide' + (side < 0 ? 'L' : 'R');
@@ -1666,6 +1696,7 @@ kbd { display: inline-block; font: 700 10px var(--mono); border: 1px solid #ffff
       var kind = pickKind(), vi = Math.floor(r() * V[kind].length), cr = V[kind][vi], S = STYLES[kind];
       var w = cr[0] * S.cell[0], h = cr[1] * S.cell[1];
       if (z + w > length) { kind = 'brick'; vi = 0; cr = V.brick[0]; w = Math.max(2, length - z); h = cr[1] * STYLES.brick.cell[1]; }
+      if (opts.fill && length - z - w <= 2) w = length - z;
       var d = 6 + r() * 4, zc = -(z + w / 2);
       var key = kind + vi;
       (groups[key] = groups[key] || { kind: kind, cr: cr, list: [] }).list.push({ w: w, h: h, d: d, z: zc });
@@ -1891,10 +1922,18 @@ kbd { display: inline-block; font: 700 10px var(--mono); border: 1px solid #ffff
   const LT = {};
   LT.GOAL = '3';
   LT.CFG = {
-    PX_PER_S: 26.5, RUNIN_S: 8, SLACK_S: 8, APPROACH_S: 3.5, CLOSE_LEAD_S: 3.5, GATE_CLEAR_S: 1.5,
-    U_PER_PX: 0.5, LANE_TWEEN: 18, JUMP_S: 0.6, JUMP_H: 1.6, BAG_H: 0.8,
+    PX_PER_S: 20, RUNIN_S: 8, SLACK_S: 8, APPROACH_S: 3.5, CLOSE_LEAD_S: 3.5, GATE_CLEAR_S: 1.5,
+    U_PER_PX: 0.5, LANE_TWEEN: 18, JUMP_S: 0.6, JUMP_H: 2.15, BAG_H: 0.8,
     TURN_WINDOW_S: 1.15, TURN_S: 0.55,
     KNOCK_S: 0.4, KNOCK_SPEED: 0.35,
+    SPEED_RAMP: 0.025, SPEED_MAX: 1.7, // run gets faster: +2.5 % per second, capped at 1.7x
+  };
+
+  const OBSTACLES = {
+    bag: { halfDepth: 0.6, clearance: LT.CFG.BAG_H },
+    car: { halfDepth: 1.1, clearance: 1.55 },
+    foodTruck: { halfDepth: 1.25, clearance: Infinity },
+    iceCreamTruck: { halfDepth: 1.25, clearance: Infinity },
   };
 
   const VEC = { N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0] };
@@ -2019,9 +2058,17 @@ kbd { display: inline-block; font: 700 10px var(--mono); border: 1px solid #ffff
     return { path, closed: null };
   };
 
+  // Seconds to cover `units` from a standstill start of the ramp: v = v0 * min(MAX, 1 + R t).
+  LT.travelTime = function (units) {
+    const C = LT.CFG, v0 = C.PX_PER_S * C.U_PER_PX, R = C.SPEED_RAMP, M = C.SPEED_MAX;
+    const t1 = (M - 1) / R, d1 = v0 * (t1 + R * t1 * t1 / 2);
+    if (units <= d1) return (-1 + Math.sqrt(1 + 2 * R * units / v0)) / R;
+    return t1 + (units - d1) / (v0 * M);
+  };
+
   LT.clockFor = function (g, start, goal) {
-    const C = LT.CFG, r = LT.plannedRoute(g, start, goal);
-    return Math.round(C.RUNIN_S + LT.routePx(g, r.path) / C.PX_PER_S + C.SLACK_S);
+    const C = LT.CFG, r = LT.plannedRoute(g, start, goal), v0 = C.PX_PER_S * C.U_PER_PX;
+    return Math.round(LT.travelTime(C.RUNIN_S * v0 + LT.routePx(g, r.path) * C.U_PER_PX) + C.SLACK_S);
   };
 
   // ---------- Run state machine ----------
@@ -2043,7 +2090,7 @@ kbd { display: inline-block; font: 700 10px var(--mono); border: 1px solid #ffff
     const start = opts.start, goal = opts.goal;
     const clock = LT.clockFor(g, start, goal);
     const run = {
-      g, goal, opts, rng: opts.rng, speed: C.PX_PER_S * C.U_PER_PX,
+      g, goal, opts, rng: opts.rng, speed: C.PX_PER_S * C.U_PER_PX, baseSpeed: C.PX_PER_S * C.U_PER_PX,
       status: 'running', clock, timeLeft: clock, elapsed: 0,
       dist: 0, lane: 0, laneX: 0, y: 0, jt: -1,
       heading: LT.initialHeading(g, start, goal), path: [start], closed: new Set(), closureDone: false,
@@ -2075,7 +2122,10 @@ kbd { display: inline-block; font: 700 10px var(--mono); border: 1px solid #ffff
     run.blocked = false; run.banner = null; run.heading = exit.dir;
     run.segment = { from: J.node, to: exit.to, startDist: J.gateDist, len, entrySide: exit.lane };
     if (exit.lane !== 0) {
-      run.turn = { direction: exit.lane, startedAt: run.elapsed, laneX: run.laneX };
+      run.turn = {
+        direction: exit.lane, startedAt: run.elapsed, laneX: run.laneX,
+        overshoot: run.dist - J.gateDist,
+      };
       run.lane = run.laneX = 0;
     }
     run.junction = makeJunction(run, exit.to, J.node, exit.dir, J.gateDist, J.gateDist + len);
@@ -2110,6 +2160,7 @@ kbd { display: inline-block; font: 700 10px var(--mono); border: 1px solid #ffff
     }
     run.knockT = Math.max(0, run.knockT - dt);
 
+    run.speed = run.baseSpeed * Math.min(C.SPEED_MAX, 1 + C.SPEED_RAMP * run.elapsed);
     const v = run.blocked ? 0 : run.speed * (run.knockT > 0 ? C.KNOCK_SPEED : 1);
     run.dist += v * dt;
 
@@ -2165,7 +2216,7 @@ kbd { display: inline-block; font: 700 10px var(--mono); border: 1px solid #ffff
     const pick = arr => arr[Math.floor(rnd() * arr.length)];
     for (let z = a; z <= b; z += (1.1 + 0.7 * rnd()) * sp) {
       const lanes = [-1, 0, 1].sort(() => rnd() - 0.5);
-      const pattern = pick(['bag', 'car', 'bag+car', 'car+car']);
+      const pattern = pick(['bag', 'car', 'bag+car', 'car+car', 'foodTruck', 'bag+iceCreamTruck']);
       const types = pattern.split('+');
       types.forEach((type, i) => run.obstacles.push({ z, lane: lanes[i], type, hit: false, passed: false }));
     }
@@ -2175,9 +2226,10 @@ kbd { display: inline-block; font: 700 10px var(--mono); border: 1px solid #ffff
     const C = LT.CFG;
     for (const o of run.obstacles) {
       if (o.hit || o.passed) continue;
-      if (run.dist > o.z + 0.6) { o.passed = true; run.dodged++; continue; }
-      if (Math.abs(run.dist - o.z) >= 0.6 || Math.abs(run.laneX - o.lane) >= 0.5) continue;
-      if (o.type === 'bag' && (o.cleared || run.y > C.BAG_H)) { o.cleared = true; continue; }
+      const { halfDepth, clearance } = OBSTACLES[o.type];
+      const offset = run.dist - o.z;
+      if (offset >= halfDepth) { o.passed = true; run.dodged++; continue; }
+      if (offset <= -halfDepth || Math.abs(run.laneX - o.lane) >= 0.5 || run.y >= clearance) continue;
       // Crash = game over (user rule). Clock is left as is for the summary.
       o.hit = true; run.hits++; run.knockT = C.KNOCK_S;
       run.status = 'lost'; run.lossReason = 'hit';
@@ -2430,7 +2482,9 @@ kbd { display: inline-block; font: 700 10px var(--mono); border: 1px solid #ffff
       [1, 0x30415C, 0x151E3A, 0xAEC5FF, 0.85, 0.78],
     ];
     const cA = new T.Color(), cB = new T.Color();
-    function setTime(p) {
+    const verticalAxis = new T.Vector3(0, 1, 0);
+    const worldYaw = { N: 0, E: Math.PI / 2, S: Math.PI, W: -Math.PI / 2 };
+    function setTime(p, heading) {
       let i = 0; while (i < SKY.length - 2 && p > SKY[i + 1][0]) i++;
       const a = SKY[i], b = SKY[i + 1], k = Math.min(1, Math.max(0, (p - a[0]) / (b[0] - a[0])));
       const u = sky.material.uniforms;
@@ -2442,7 +2496,10 @@ kbd { display: inline-block; font: 700 10px var(--mono); border: 1px solid #ffff
       hemi.intensity = a[4] + (b[4] - a[4]) * k;
       sun.intensity = a[5] + (b[5] - a[5]) * k;
       const ang = Math.PI * (0.25 + 0.7 * p); // sun sinks toward the horizon
-      sun.position.set(Math.cos(ang) * 10, Math.max(1.5, Math.sin(ang) * 12), 7);
+      const yaw = worldYaw[heading];
+      sun.position.set(Math.cos(ang) * 10, Math.max(1.5, Math.sin(ang) * 12), 7).applyAxisAngle(verticalAxis, yaw);
+      rim.position.set(-6, 5, -8).applyAxisAngle(verticalAxis, yaw);
+      sky.rotation.y = yaw;
     }
 
     const add = o => (scene.add(o), o);
@@ -2460,45 +2517,90 @@ kbd { display: inline-block; font: 700 10px var(--mono); border: 1px solid #ffff
     }
     const tiles = Array.from({ length: nTiles }, (_, i) => add(streetTile(i)));
 
-    // Cross streets meet the main road at the exact turn point.
+    // Each arm is either a real street mouth or a sidewalk with a continuous facade.
     const HALF_CROSS = TILE / 2;
+    const [FRONT, RIGHT, BACK, LEFT] = [0, 1, 2, 3];
     const cross = new T.Group();
     const slab = new T.Mesh(new T.BoxGeometry(TILE, 0.1, TILE), new T.MeshLambertMaterial({ color: 0x29343e }));
     slab.position.y = -0.04; cross.add(slab);
+    const paving = new T.MeshLambertMaterial({ color: 0x746B6D });
+    const curb = new T.MeshLambertMaterial({ color: 0xAC9D96 });
     const zebra = new T.MeshBasicMaterial({ color: 0xe8e2cc });
-    for (const rotation of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
-      const walk = new T.Group(); walk.rotation.y = rotation; cross.add(walk);
-      for (let x = -2.8; x <= 2.81; x += 0.8) {
-        const st = new T.Mesh(new T.BoxGeometry(0.45, 0.02, 1.1), zebra);
-        st.position.set(x, 0.02, HALF_CROSS - 1); walk.add(st);
-      }
-    }
-    const corner = new T.Mesh(new T.BoxGeometry(1.8, 0.18, 1.8), new T.MeshLambertMaterial({ color: 0x746B6D }));
+    const stripe = new T.BoxGeometry(0.45, 0.012, 1.1);
+    const corner = new T.Mesh(new T.BoxGeometry(1.8, 0.18, 1.8), paving);
     for (const x of [-4.1, 4.1]) for (const z of [-4.1, 4.1]) {
-      const paving = corner.clone(); paving.position.set(x, 0.09, z); cross.add(paving);
+      const pad = corner.clone(); pad.position.set(x, 0.09, z); cross.add(pad);
     }
-    function intersection() {
-      const group = add(cross.clone());
-      const branches = [-1, 1].map(side => {
-        const road = new T.Group();
-        road.rotation.y = -side * Math.PI / 2;
-        for (let i = 0; i < 4; i++) {
-          const tile = tiles[i + 2].clone();
-          tile.position.z = -HALF_CROSS - i * TILE;
-          road.add(tile);
+    // The facade spans the width of the intersection and faces toward its centre.
+    const frontage = new T.Group();
+    const facade = A.createStreetSide(-1, TILE, 61, { fill: true });
+    facade.position.x = -HALF_CROSS;
+    facade.rotation.y = -Math.PI / 2;
+    frontage.add(facade);
+    const sidewalk = new T.Mesh(new T.BoxGeometry(6.4, 0.18, 2.3), paving);
+    sidewalk.position.set(0, 0.09, -4.35); frontage.add(sidewalk);
+    const edge = new T.Mesh(new T.BoxGeometry(6.4, 0.2, 0.12), curb);
+    edge.position.set(0, 0.10, -3.23); frontage.add(edge);
+
+    function intersection(name) {
+      const group = add(cross.clone()); group.name = name;
+      const arms = [FRONT, RIGHT, BACK, LEFT].map(arm => {
+        const axis = new T.Group();
+        axis.name = ['front', 'right', 'back', 'left'][arm];
+        axis.rotation.y = -arm * Math.PI / 2;
+        group.add(axis);
+
+        const opening = new T.Group(); opening.name = 'street-mouth'; axis.add(opening);
+        for (let x = -2.8; x <= 2.81; x += 0.8) {
+          const st = new T.Mesh(stripe, zebra);
+          st.position.set(x, 0.018, -HALF_CROSS + 1); opening.add(st);
         }
-        group.add(road);
-        return road;
+        // The main recycler draws the front/back arms, when present.
+        if (arm === LEFT || arm === RIGHT) {
+          for (let i = 0; i < 4; i++) {
+            const tile = tiles[i + 2].clone();
+            tile.position.z = -HALF_CROSS - i * TILE;
+            opening.add(tile);
+          }
+        }
+        const wall = frontage.clone(); wall.name = 'street-frontage'; axis.add(wall);
+        const closure = A.createBarricade();
+        closure.position.z = -HALF_CROSS + 2;
+        opening.add(closure);
+        return { opening, wall, closure };
       });
-      return { group, branches };
+      return { group, arms };
     }
-    const upcomingCross = intersection(), previousCross = intersection();
-    function placeIntersection(crossing, z, left, right) {
-      crossing.group.visible = z !== null;
-      if (z === null) return;
+    const upcomingCross = intersection('upcoming-crossing'), previousCross = intersection('previous-crossing');
+
+    const junctionLayouts = new Map();
+    function layoutFor(node, heading, approachArm) {
+      const key = [node, heading, approachArm].join('|');
+      if (!junctionLayouts.has(key)) {
+        const streets = [];
+        for (const next of g.adj.get(node)) {
+          const lane = root.LT.relLane(heading, root.LT.dirOf(g, node, next));
+          const arm = lane === null ? BACK : lane < 0 ? LEFT : lane;
+          streets[arm] = root.LT.edgeKey(node, next);
+        }
+        // The tutorial approach is present even if the start node has no street behind it.
+        streets[approachArm] ??= '';
+        junctionLayouts.set(key, streets);
+      }
+      return junctionLayouts.get(key);
+    }
+
+    function placeIntersection(crossing, z, layout, closed, t) {
+      crossing.group.visible = !!layout;
+      if (!layout) return;
       crossing.group.position.z = z;
-      crossing.branches[0].visible = left;
-      crossing.branches[1].visible = right;
+      crossing.arms.forEach(({ opening, wall, closure }, arm) => {
+        const edgeKey = layout[arm];
+        opening.visible = edgeKey !== undefined;
+        wall.visible = !opening.visible;
+        closure.visible = closed.has(edgeKey);
+        if (closure.visible) closure.userData.animate(t);
+      });
     }
 
     const stationProps = new Map();
@@ -2517,7 +2619,9 @@ kbd { display: inline-block; font: 700 10px var(--mono); border: 1px solid #ffff
     const pools = {}, used = {};
     const VARIANT = {
       bag: [() => A.createBag(), () => A.createBag('trash')],
-      car: [() => A.createCar('taxi'), () => A.createCar('sedan'), () => A.createCar('van')],
+      car: [() => A.createCar('taxi'), () => A.createCar('sedan')],
+      foodTruck: [() => A.createCar('foodTruck')],
+      iceCreamTruck: [() => A.createCar('iceCreamTruck')],
     };
     function take(type, z) {
       const v = Math.floor(Math.abs(z * 7.31)) % VARIANT[type].length, key = type + v;
@@ -2529,8 +2633,7 @@ kbd { display: inline-block; font: 700 10px var(--mono); border: 1px solid #ffff
     // Runner (toon rig) with its own contact shadow.
     const runner = add(A.createRunner({ shadow: true }));
 
-    // Exit signs above lanes (green blade; red "Closed"), barricade for closed exits,
-    // a barrier where the road ends ahead, and painted arrows for open exits.
+    // Directional signs and painted arrows show the routes the runner can take.
     const texCache = new Map();
     function signTex(text, arrow, closed) {
       const k = [text, arrow, closed].join('|');
@@ -2569,12 +2672,9 @@ kbd { display: inline-block; font: 700 10px var(--mono); border: 1px solid #ffff
       sign.position.y = 3.6; grp.add(sign);
       const post = new T.Mesh(new T.BoxGeometry(0.06, 4.2, 0.06), new T.MeshLambertMaterial({ color: 0x333333 }));
       post.position.y = 6.1; grp.add(post);
-      const barricade = A.createBarricade(); grp.add(barricade);
-      const jersey = new T.Mesh(new T.BoxGeometry(3.5, 0.9, 0.5), new T.MeshLambertMaterial({ color: 0x9aa09c }));
-      jersey.position.set(0, 0.45, -3.8); grp.add(jersey);
       const arrow = new T.Mesh(arrowGeometry, arrowMaterial);
       arrow.rotation.x = -Math.PI / 2; arrow.position.set(0, 0.03, 4); grp.add(arrow);
-      return { grp, sign, barricade, jersey, arrow };
+      return { grp, sign, arrow };
     });
 
     // Goal.
@@ -2589,9 +2689,14 @@ kbd { display: inline-block; font: 700 10px var(--mono); border: 1px solid #ffff
 
     function render(run) {
       const d = run ? run.dist : 0, t = run ? run.elapsed : 0;
-      setTime(run && run.clock ? Math.min(1, Math.max(0, 1 - run.timeLeft / run.clock)) : 0);
+      setTime(run && run.clock ? Math.min(1, Math.max(0, 1 - run.timeLeft / run.clock)) : 0, run?.heading || 'N');
       const J = run && run.junction, seg = run && run.segment;
       const upcoming = J && !J.isGoal;
+      const nextLayout = upcoming ? layoutFor(J.node, run.heading, BACK) : null;
+      const entryArm = seg?.entrySide === -1 ? LEFT : seg?.entrySide === 1 ? RIGHT : BACK;
+      const lastLayout = seg ? layoutFor(seg.from, run.heading, entryArm) : null;
+      const streetStart = lastLayout && lastLayout[BACK] === undefined ? seg.startDist + HALF_CROSS : -Infinity;
+      const streetEnd = nextLayout && nextLayout[FRONT] === undefined ? J.gateDist - HALF_CROSS : Infinity;
       const gates = [];
       if (seg) gates.push(seg.startDist);
       if (upcoming) gates.push(J.gateDist);
@@ -2600,8 +2705,9 @@ kbd { display: inline-block; font: 700 10px var(--mono); border: 1px solid #ffff
       for (const tile of tiles) tile.visible = false;
       const first = Math.floor((d - 15) / TILE);
       for (let k = first; k < first + nTiles; k++) {
-        let start = k * TILE;
-        let end = start + TILE;
+        let start = Math.max(k * TILE, streetStart);
+        let end = Math.min((k + 1) * TILE, streetEnd);
+        if (start >= end) continue;
         for (const gate of gates) {
           const left = gate - HALF_CROSS, right = gate + HALF_CROSS;
           if (start >= right || end <= left) continue;
@@ -2611,9 +2717,8 @@ kbd { display: inline-block; font: 700 10px var(--mono); border: 1px solid #ffff
         if (start < end) placeTile(tiles[mod(k, nTiles)], start, end, d);
       }
 
-      placeIntersection(upcomingCross, upcoming ? d - J.gateDist : null,
-        upcoming && J.exits.some(e => e.lane === -1), upcoming && J.exits.some(e => e.lane === 1));
-      placeIntersection(previousCross, seg ? d - seg.startDist : null, seg?.entrySide === -1, seg?.entrySide === 1);
+      placeIntersection(upcomingCross, upcoming ? d - J.gateDist : 0, nextLayout, run?.closed, t);
+      placeIntersection(previousCross, seg ? d - seg.startDist : 0, lastLayout, run?.closed, t);
       for (const p of stationProps.values()) p.visible = false;
       if (seg && d - seg.startDist < 32) {
         const p = propsFor(seg.from);
@@ -2633,18 +2738,20 @@ kbd { display: inline-block; font: 700 10px var(--mono); border: 1px solid #ffff
       const remaining = 1 - progress;
       const yaw = turn ? turn.direction * Math.PI / 2 * remaining : 0;
       const bend = turn ? turn.direction * Math.sin(Math.PI * progress) : 0;
-      const entryX = -0.85 * bend;
-      // Ease forward into the new street while carrying the old lane through the pivot.
-      const entryZ = turn ? (d - seg.startDist - turn.direction * turn.laneX * LANE_W) * remaining : 0;
-      runner.position.set(run.laneX * LANE_W + entryX, 0, entryZ);
+      // On the first turn frame, stay on the approach axis. The camera keeps its
+      // own centre line while the runner carries the old lane offset into the turn.
+      const entryX = turn ? -turn.direction * turn.overshoot * remaining - 0.85 * bend : 0;
+      const followZ = turn ? (d - seg.startDist) * remaining : 0;
+      const laneOffset = turn ? -turn.direction * turn.laneX * LANE_W * remaining : 0;
+      runner.position.set(run.laneX * LANE_W + entryX, 0, followZ + laneOffset);
       runner.rotation.y = yaw;
       runner.userData.animate(t, {
         run: run.status === 'running' && !run.blocked ? 1 : 0,
         lean: Math.max(-1, Math.min(1, (run.lane - run.laneX) * 2 + bend * 0.85)),
         jumpY: run.y, hit: run.knockT > 0,
       });
-      camera.position.set(Math.sin(yaw) * 6.6 + entryX, 3.45, Math.cos(yaw) * 6.6 + entryZ);
-      camera.lookAt(-Math.sin(yaw) * 12 + entryX, 1.45, -Math.cos(yaw) * 12 + entryZ);
+      camera.position.set(Math.sin(yaw) * 6.6 + entryX, 3.45, Math.cos(yaw) * 6.6 + followZ);
+      camera.lookAt(-Math.sin(yaw) * 12 + entryX, 1.45, -Math.cos(yaw) * 12 + followZ);
       sky.position.copy(camera.position);
 
       for (const k in used) used[k] = 0;
@@ -2658,8 +2765,7 @@ kbd { display: inline-block; font: 700 10px var(--mono); border: 1px solid #ffff
       }
       for (const k in pools) for (let i = used[k]; i < pools[k].length; i++) pools[k][i].visible = false;
 
-      const showGate = upcoming && d >= J.signsFrom && run.status === 'running';
-      const straightOpen = J?.exits.some(e => e.lane === 0 && e.open);
+      const showGate = upcoming && !turn && d >= J.signsFrom && run.status === 'running';
       lanes.forEach((L, i) => {
         const lane = i - 1;
         L.grp.visible = !!showGate;
@@ -2668,9 +2774,6 @@ kbd { display: inline-block; font: 700 10px var(--mono); border: 1px solid #ffff
         const ex = J.exits.find(e => e.lane === lane);
         L.sign.visible = !!ex;
         if (ex) setMap(L.sign.material[4], signTex(g.nodes.get(ex.to).label, ARROW[lane], !ex.open));
-        L.barricade.visible = !!ex && !ex.open;
-        if (L.barricade.visible && L.barricade.userData.animate) L.barricade.userData.animate(t);
-        L.jersey.visible = lane === 0 && !straightOpen && !ex;
         L.arrow.visible = !!(ex && ex.open);
         L.arrow.rotation.z = -lane * Math.PI / 3;
       });
@@ -2764,7 +2867,7 @@ kbd { display: inline-block; font: 700 10px var(--mono); border: 1px solid #ffff
   });
   T('clockFor', (LT, json) => {
     const g = LT.buildGraph(json);
-    eq(LT.clockFor(g, '1', '3'), 45); eq(LT.clockFor(g, '6', '3'), 31);
+    eq(LT.clockFor(g, '1', '3'), 41); eq(LT.clockFor(g, '6', '3'), 30);
   });
   T('buildGraph rejects diagonal edge', (LT, json) => {
     const bad = JSON.parse(JSON.stringify(json)); bad.nodes[0].y += 10;
@@ -2816,8 +2919,12 @@ kbd { display: inline-block; font: 700 10px var(--mono); border: 1px solid #ffff
       const run = LT.createRun(g, { start: s, obstacles: false });
       let lead = null;
       for (let t = 0; t < 60 && lead === null; t += DT) {
-        for (const e of LT.step(run, DT, autopilot(LT, run))) if (e.type === 'closure') lead = (run.junction.gateDist - run.dist) / run.speed;
+        for (const e of LT.step(run, DT, autopilot(LT, run))) if (e.type === 'closure') lead = run.elapsed;
       }
+      // Real seconds from the closure until the runner reaches the gate (speed keeps ramping meanwhile).
+      const gate = run.junction.gateDist, t0 = lead;
+      for (let t = 0; t < 10 && run.dist < gate - 1e-6 && lead !== null; t += DT) LT.step(run, DT, autopilot(LT, run));
+      lead = lead === null ? null : run.elapsed - t0;
       ok(lead !== null && lead >= 3.0, 'start ' + s + ' lead ' + lead);
     }
   });
@@ -2898,18 +3005,18 @@ kbd { display: inline-block; font: 700 10px var(--mono); border: 1px solid #ffff
     for (let t = 0; t < seconds - 1e-9; t += DT) for (const e of LT.step(run, DT, policy(run, t))) events.push(e);
     return { run, events };
   }
-  // Autopilot that also dodges cars and jumps bags.
+  // Autopilot that dodges vehicles and jumps bags.
   function dodger(LT, run) {
     const ahead = run.obstacles.filter(o => !o.hit && !o.passed && o.z > run.dist && o.z - run.dist < 0.9 * run.speed);
     const row = ahead.length ? ahead.filter(o => o.z === Math.min(...ahead.map(a => a.z))) : [];
     const mine = row.find(o => o.lane === run.lane);
-    if (mine && mine.type === 'car') {
-      const free = [-1, 0, 1].filter(l => !row.some(o => o.lane === l && o.type === 'car'));
+    if (mine && mine.type !== 'bag') {
+      const free = [-1, 0, 1].filter(l => !row.some(o => o.lane === l && o.type !== 'bag'));
       const tgt = free.sort((a, b) => Math.abs(a - run.lane) - Math.abs(b - run.lane))[0];
       return [tgt < run.lane ? 'left' : 'right'];
     }
     if (mine && mine.type === 'bag' && mine.z - run.dist < 0.3 * run.speed && run.y === 0) return ['jump'];
-    if (row.some(o => o.type === 'car')) return [];
+    if (row.some(o => o.type !== 'bag')) return [];
     return autopilot(LT, run);
   }
 
@@ -2923,10 +3030,33 @@ kbd { display: inline-block; font: 700 10px var(--mono); border: 1px solid #ffff
     const { run } = runFor(LT, json, '5', 3, (r, t) => (Math.abs(t - 1.7) < DT / 2 ? ['jump'] : []));
     eq(run.hits, 0); eq(run.dodged, 1);
   });
-  T('jump into car still hits', (LT, json) => {
-    const { run, events } = runFor(LT, json, '5', 4.5, (r, t) => (Math.abs(t - 1.7) < DT / 2 || Math.abs(t - 3.7) < DT / 2 ? ['jump'] : []));
-    const hits = events.filter(e => e.type === 'hit');
-    eq(hits.length, 1); eq(hits[0].obstacle.type, 'car'); eq(run.status, 'lost');
+  function runVehicle(LT, json, type, action, lead) {
+    const run = LT.createRun(LT.buildGraph(json), { start: '5', obstacles: false });
+    const vehicle = { z: 20, lane: 0, type, hit: false, passed: false };
+    run.obstacles = [vehicle];
+    let sent = false;
+    for (let frame = 0; frame < 180 && run.status === 'running'; frame++) {
+      const acts = [];
+      if (!sent && vehicle.z - run.dist <= run.speed * lead) { acts.push(action); sent = true; }
+      LT.step(run, DT, acts);
+    }
+    return { run, vehicle };
+  }
+  T('well-timed jump clears a car', (LT, json) => {
+    const { run, vehicle } = runVehicle(LT, json, 'car', 'jump', LT.CFG.JUMP_S / 2);
+    eq(run.hits, 0); ok(vehicle.passed); eq(run.dodged, 1);
+  });
+  T('landing before the car is clear still crashes', (LT, json) => {
+    const { run, vehicle } = runVehicle(LT, json, 'car', 'jump', LT.CFG.JUMP_S / 2 + 0.1);
+    eq(run.lossReason, 'hit'); ok(vehicle.hit);
+  });
+  T('food trucks and ice cream trucks require a lane change', (LT, json) => {
+    for (const type of ['foodTruck', 'iceCreamTruck']) {
+      const jumped = runVehicle(LT, json, type, 'jump', LT.CFG.JUMP_S / 2);
+      eq(jumped.run.lossReason, 'hit', type); ok(jumped.vehicle.hit, type);
+      const dodged = runVehicle(LT, json, type, 'left', 0.6);
+      eq(dodged.run.hits, 0, type); ok(dodged.vehicle.passed, type);
+    }
   });
   T('dodge left and right', (LT, json) => {
     for (const k of ['left', 'right']) {
@@ -2940,17 +3070,17 @@ kbd { display: inline-block; font: 700 10px var(--mono); border: 1px solid #ffff
       const run = LT.createRun(g, { start: s, rng: LT.mulberry32(seed) });
       const passes = [];
       for (let t = 0; t < 90 && run.status === 'running'; t += DT)
-        for (const e of LT.step(run, DT, dodger(LT, run))) if (e.type === 'pass') passes.push(run.segment);
-      const sp = run.speed, rows = new Map();
+        for (const e of LT.step(run, DT, dodger(LT, run))) if (e.type === 'pass') passes.push(Object.assign({ sp: run.speed }, run.segment));
+      const rows = new Map();
       for (const o of run.obstacles) { if (!rows.has(o.z)) rows.set(o.z, []); rows.get(o.z).push(o); }
       for (const seg of passes) for (const o of run.obstacles) {
-        const end = seg.startDist + seg.len;
+        const end = seg.startDist + seg.len, sp = seg.sp; // windows use the speed when the segment spawned
         ok(!(o.z >= seg.startDist && o.z < seg.startDist + C.GATE_CLEAR_S * sp), 'after gate seed ' + seed);
         ok(!(o.z > end - C.APPROACH_S * sp && o.z <= end), 'approach zone seed ' + seed + ' start ' + s);
       }
-      for (const [, r] of rows) ok(r.filter(o => o.type === 'car').length < 3, 'three cars');
+      for (const [, r] of rows) ok(r.filter(o => o.type !== 'bag').length < 3, 'three vehicles');
       const zs = [...rows.keys()].sort((a, b) => a - b);
-      for (let i = 1; i < zs.length; i++) ok(zs[i] - zs[i - 1] >= 1.1 * sp - 1e-6, 'row spacing');
+      for (let i = 1; i < zs.length; i++) ok(zs[i] - zs[i - 1] >= 1.1 * run.baseSpeed - 1e-6, 'row spacing');
     }
   });
   T('full run per start with obstacles (dodger wins)', (LT, json) => {
@@ -2981,6 +3111,23 @@ kbd { display: inline-block; font: 700 10px var(--mono); border: 1px solid #ffff
   T('network: >= 3 s to read every sign', (LT, json, net) => {
     const g = LT.buildGraph(net);
     for (const e of g.edges) ok(e.px / LT.CFG.PX_PER_S >= 3.4, 'edge ' + e.key + ' too short');
+  });
+
+  T('speed ramps up and caps', (LT, json) => {
+    const run = LT.createRun(LT.buildGraph(json), { start: '1', obstacles: false });
+    const v0 = run.speed; let v1 = null, vMax = 0;
+    for (let t = 0; t < 40 && run.status === 'running'; t += DT) {
+      LT.step(run, DT, autopilot(LT, run));
+      if (v1 === null && run.elapsed >= 1) v1 = run.speed;
+      vMax = Math.max(vMax, run.speed);
+    }
+    ok(v1 > v0, 'faster after 1 s'); ok(vMax > v0 * 1.5, 'much faster later: ' + (vMax / v0).toFixed(2));
+    ok(vMax <= v0 * LT.CFG.SPEED_MAX + 1e-9, 'capped');
+  });
+  T('travelTime matches simulated ramp', (LT) => {
+    const v0 = LT.CFG.PX_PER_S * LT.CFG.U_PER_PX;
+    let d = 0, t = 0; while (d < 400) { d += v0 * Math.min(LT.CFG.SPEED_MAX, 1 + LT.CFG.SPEED_RAMP * t) * 0.001; t += 0.001; }
+    near(LT.travelTime(400), t, 0.01);
   });
 
   root.__LT_T = { T, eq, ok, near, firstClosure, autopilot, simulate, dodger };
@@ -3017,7 +3164,7 @@ kbd { display: inline-block; font: 700 10px var(--mono); border: 1px solid #ffff
           <h1>LAST<br>TRAIN <span>NYC</span></h1>
           <p class="goal">Catch the last train at Grand Central.</p>
           <p class="where" id="where"></p>
-          <p class="help">Dodge cars, jump over bags, and steer at intersections. A crash ends the run.</p>
+          <p class="help">Jump over bags and cars. Dodge food and ice cream trucks. Turn at intersections.</p>
           <button id="btn-start" class="primary">Start run <span aria-hidden="true">→</span></button>
           <p class="keys"><span><kbd>←</kbd> <kbd>→</kbd> Move</span><span><kbd>Space</kbd> Jump</span></p>
           <p class="touch-help">Swipe sideways to move or up to jump.</p>
@@ -3086,7 +3233,7 @@ kbd { display: inline-block; font: 700 10px var(--mono); border: 1px solid #ffff
     $('seg').textContent = run.blocked ? `At ${name(J.node)} · Turn to continue`
       : s ? `${name(s.from)} → ${name(s.to)}` : `At ${name(run.path[0])}`;
     $('banner').hidden = !run.banner;
-    const show = run.status === 'running' && !J.isGoal && run.dist >= J.signsFrom;
+    const show = run.status === 'running' && !run.turn && !J.isGoal && run.dist >= J.signsFrom;
     const ready = LT.canTurn(run);
     const turns = J.exits.filter(e => e.open && e.lane !== 0);
     const queued = turns.find(e => e.lane === J.turnLane);
@@ -3109,11 +3256,13 @@ kbd { display: inline-block; font: 700 10px var(--mono); border: 1px solid #ffff
   function end(won) {
     mode = 'ended'; gameEl.dataset.mode = mode;
     const route = run.path.map(name).join(' → ');
+    const obstacle = run.obstacles.find(o => o.hit);
+    const obstacleName = { car: 'a car', bag: 'a bag', foodTruck: 'a food truck', iceCreamTruck: 'an ice cream truck' }[obstacle?.type];
     $('end-title').textContent = won ? 'You caught the last train.' : run.lossReason === 'hit' ? 'You crashed.' : 'Last train departed.';
     $('end-route').textContent = route;
     $('end-stats').textContent = won
       ? `Time left ${run.timeLeft.toFixed(1)}s · Dodged ${run.dodged}`
-      : `${run.lossReason === 'hit' ? 'Hit a ' + (run.obstacles.find(o => o.hit).type === 'car' ? 'car' : 'bag') + ' · ' : ''}Reached: ${name(run.path[run.path.length - 1])}`;
+      : `${run.lossReason === 'hit' ? 'Hit ' + obstacleName + ' · ' : ''}Reached: ${name(run.path[run.path.length - 1])}`;
     $('btn-again').textContent = won ? 'Play again' : 'Try again';
     $('ov-end').hidden = false; $('ov-end').classList.toggle('won', won);
     $('btn-again').focus({ preventScroll: true });

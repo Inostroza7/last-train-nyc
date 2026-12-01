@@ -201,18 +201,18 @@
     for (let t = 0; t < seconds - 1e-9; t += DT) for (const e of LT.step(run, DT, policy(run, t))) events.push(e);
     return { run, events };
   }
-  // Autopilot that also dodges cars and jumps bags.
+  // Autopilot that dodges vehicles and jumps bags.
   function dodger(LT, run) {
     const ahead = run.obstacles.filter(o => !o.hit && !o.passed && o.z > run.dist && o.z - run.dist < 0.9 * run.speed);
     const row = ahead.length ? ahead.filter(o => o.z === Math.min(...ahead.map(a => a.z))) : [];
     const mine = row.find(o => o.lane === run.lane);
-    if (mine && mine.type === 'car') {
-      const free = [-1, 0, 1].filter(l => !row.some(o => o.lane === l && o.type === 'car'));
+    if (mine && mine.type !== 'bag') {
+      const free = [-1, 0, 1].filter(l => !row.some(o => o.lane === l && o.type !== 'bag'));
       const tgt = free.sort((a, b) => Math.abs(a - run.lane) - Math.abs(b - run.lane))[0];
       return [tgt < run.lane ? 'left' : 'right'];
     }
     if (mine && mine.type === 'bag' && mine.z - run.dist < 0.3 * run.speed && run.y === 0) return ['jump'];
-    if (row.some(o => o.type === 'car')) return [];
+    if (row.some(o => o.type !== 'bag')) return [];
     return autopilot(LT, run);
   }
 
@@ -226,10 +226,33 @@
     const { run } = runFor(LT, json, '5', 3, (r, t) => (Math.abs(t - 1.7) < DT / 2 ? ['jump'] : []));
     eq(run.hits, 0); eq(run.dodged, 1);
   });
-  T('jump into car still hits', (LT, json) => {
-    const { run, events } = runFor(LT, json, '5', 4.5, (r, t) => (Math.abs(t - 1.7) < DT / 2 || Math.abs(t - 3.7) < DT / 2 ? ['jump'] : []));
-    const hits = events.filter(e => e.type === 'hit');
-    eq(hits.length, 1); eq(hits[0].obstacle.type, 'car'); eq(run.status, 'lost');
+  function runVehicle(LT, json, type, action, lead) {
+    const run = LT.createRun(LT.buildGraph(json), { start: '5', obstacles: false });
+    const vehicle = { z: 20, lane: 0, type, hit: false, passed: false };
+    run.obstacles = [vehicle];
+    let sent = false;
+    for (let frame = 0; frame < 180 && run.status === 'running'; frame++) {
+      const acts = [];
+      if (!sent && vehicle.z - run.dist <= run.speed * lead) { acts.push(action); sent = true; }
+      LT.step(run, DT, acts);
+    }
+    return { run, vehicle };
+  }
+  T('well-timed jump clears a car', (LT, json) => {
+    const { run, vehicle } = runVehicle(LT, json, 'car', 'jump', LT.CFG.JUMP_S / 2);
+    eq(run.hits, 0); ok(vehicle.passed); eq(run.dodged, 1);
+  });
+  T('landing before the car is clear still crashes', (LT, json) => {
+    const { run, vehicle } = runVehicle(LT, json, 'car', 'jump', LT.CFG.JUMP_S / 2 + 0.1);
+    eq(run.lossReason, 'hit'); ok(vehicle.hit);
+  });
+  T('food trucks and ice cream trucks require a lane change', (LT, json) => {
+    for (const type of ['foodTruck', 'iceCreamTruck']) {
+      const jumped = runVehicle(LT, json, type, 'jump', LT.CFG.JUMP_S / 2);
+      eq(jumped.run.lossReason, 'hit', type); ok(jumped.vehicle.hit, type);
+      const dodged = runVehicle(LT, json, type, 'left', 0.6);
+      eq(dodged.run.hits, 0, type); ok(dodged.vehicle.passed, type);
+    }
   });
   T('dodge left and right', (LT, json) => {
     for (const k of ['left', 'right']) {
@@ -251,7 +274,7 @@
         ok(!(o.z >= seg.startDist && o.z < seg.startDist + C.GATE_CLEAR_S * sp), 'after gate seed ' + seed);
         ok(!(o.z > end - C.APPROACH_S * sp && o.z <= end), 'approach zone seed ' + seed + ' start ' + s);
       }
-      for (const [, r] of rows) ok(r.filter(o => o.type === 'car').length < 3, 'three cars');
+      for (const [, r] of rows) ok(r.filter(o => o.type !== 'bag').length < 3, 'three vehicles');
       const zs = [...rows.keys()].sort((a, b) => a - b);
       for (let i = 1; i < zs.length; i++) ok(zs[i] - zs[i - 1] >= 1.1 * run.baseSpeed - 1e-6, 'row spacing');
     }
