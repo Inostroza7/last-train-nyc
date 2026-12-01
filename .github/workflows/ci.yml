@@ -1,0 +1,24 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Logic checks
+        run: node tests/run.mjs
+      - name: index.html matches src/
+        run: |
+          node build.mjs
+          git diff --quiet -- index.html || { echo "::error file=index.html::index.html is out of date. Run node build.mjs and commit it."; exit 1; }
